@@ -4,8 +4,8 @@ authors:
   - family-names: "Bay"
     given-names: "T. O."
 title: "ChemoSuite: Multimodal Chemometrics Platform for Natural Organic Matter and Lignin Analysis"
-version: 3.0.0
-date-released: 2026-10-11
+version: 3.5.0
+date-released: 2026-12-14
 url: "https://nom-spectra.streamlit.app/"
 repository-code: "https://github.com/xav1c34/ChemoSuite"
 license: "MIT"

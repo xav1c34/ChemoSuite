@@ -249,7 +249,7 @@ def render_raman_studio(T: dict, lang: str):
                 margin=dict(l=20, r=20, t=20, b=20),
                 height=400,
             )
-            st_plotly(fig_multi)
+            st_plotly(fig_multi, filename="raman_multi_spectra", lang=lang)
 
         with col_comp2:
             st.write("#### " + ("Диаграмма упорядоченности углерода (I_D/I_G vs FWHM_G):" if lang == "ru" else "Carbon Ordering Diagram:"))
@@ -280,7 +280,7 @@ def render_raman_studio(T: dict, lang: str):
                 labels={"FWHM_G": "Ширина G-полосы FWHM (см⁻¹)", "ID_IG": "Отношение I_D / I_G"},
             )
             fig_order.update_layout(margin=dict(l=20, r=20, t=20, b=20), height=400)
-            st_plotly(fig_order)
+            st_plotly(fig_order, filename="raman_carbon_ordering", lang=lang)
             n_failed = int(sum(1 for s in curr_samples.values() if not getattr(s, "fit_success", True)))
             if n_failed:
                 st.warning(

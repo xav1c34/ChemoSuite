@@ -33,6 +33,7 @@ class EEMSample:
     # True = данные в Raman Units (R.U.)
     raman_normalized: Optional[bool] = None
     raman_factor: Optional[float] = None
+    raw_data: Optional[np.ndarray] = None
 
 
 @dataclass
@@ -970,21 +971,20 @@ def link_uv_vis_to_eem(
     if not eem_samples or not uv_vis_samples:
         return []
 
-    uv_dict = {u.sample_id: u for u in uv_vis_samples}
-    uv_keys = list(uv_dict.keys())
+    def sample_key(sample_id):
+        import re
+        return re.sub(r"[-_](?:eem|uv|uvvis|uv_vis)$", "", str(sample_id).strip(), flags=re.IGNORECASE).lower()
+
+    uv_dict = {}
+    for uv_sample in uv_vis_samples:
+        key = sample_key(uv_sample.sample_id)
+        if key in uv_dict:
+            raise ValueError(f"Ambiguous UV-Vis sample identifier: {key}")
+        uv_dict[key] = uv_sample
     match_logs = []
 
     for eem in eem_samples:
-        matched_uv = None
-        if eem.sample_id in uv_dict:
-            matched_uv = uv_dict[eem.sample_id]
-        else:
-            e_base = eem.sample_id.split("_")[0].strip().lower()
-            for k in uv_keys:
-                u_base = k.split("_")[0].strip().lower()
-                if e_base == u_base or eem.sample_id.lower() in k.lower() or k.lower() in eem.sample_id.lower():
-                    matched_uv = uv_dict[k]
-                    break
+        matched_uv = uv_dict.get(sample_key(eem.sample_id))
 
         if matched_uv is not None:
             doc_val = None
@@ -1004,8 +1004,10 @@ def link_uv_vis_to_eem(
             ife_warn = None
             n_uncovered = 0
             if apply_ife:
+                if eem.raw_data is None:
+                    eem.raw_data = eem.data.copy()
                 corr, cf_mat, ife_warn = correct_inner_filter_effect(
-                    eem.data, eem.ex, eem.em, matched_uv.wl, matched_uv.absorbance, pathlength_cm=pathlength_cm
+                    eem.raw_data, eem.ex, eem.em, matched_uv.wl, matched_uv.absorbance, pathlength_cm=pathlength_cm
                 )
                 n_uncovered = int(np.sum(~np.isfinite(cf_mat)))
                 if n_uncovered == 0:

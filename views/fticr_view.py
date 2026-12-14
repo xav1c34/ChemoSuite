@@ -20,7 +20,27 @@ from views.common import (
 )
 
 try:
+    from scipy.ndimage import gaussian_filter
+    GAUSSIAN_FILTER_AVAILABLE = True
+except ImportError:
+    gaussian_filter = None
+    GAUSSIAN_FILTER_AVAILABLE = False
+
+try:
     from modules.fticr_core import (
+        is_cram_formula,
+        get_cram_metrics,
+        classify_perminova_2019,
+        classify_kellerman_2014,
+        classify_laszakovits_2021,
+        classify_classical_vk20,
+        classical_vk20_assignments,
+        compute_nominal_mass_bins,
+        compute_mass_intervals_summary,
+        VK20_CELL_DESCRIPTIONS,
+        VK20_OC_EDGES,
+        VK20_HC_EDGES,
+        CLASSICAL_VK20_REGIONS,
         EXACT_MASSES,
         C13_DIFF,
         H_ION_MASS,
@@ -45,6 +65,19 @@ try:
     )
 except ImportError:
     from fticr_core import (
+        is_cram_formula,
+        get_cram_metrics,
+        classify_perminova_2019,
+        classify_kellerman_2014,
+        classify_laszakovits_2021,
+        classify_classical_vk20,
+        classical_vk20_assignments,
+        compute_nominal_mass_bins,
+        compute_mass_intervals_summary,
+        VK20_CELL_DESCRIPTIONS,
+        VK20_OC_EDGES,
+        VK20_HC_EDGES,
+        CLASSICAL_VK20_REGIONS,
         EXACT_MASSES,
         C13_DIFF,
         H_ION_MASS,
@@ -105,6 +138,42 @@ def _show_pubchem_status(res, lang: str) -> None:
         )
     elif res is not None and len(res) == 0 and not err:
         st.caption("PubChem: соединений с такой формулой не найдено." if lang == "ru" else "PubChem: no compounds with this formula.")
+
+
+def _add_classical_vk20_grid(fig, lang: str, is_heatmap: bool):
+    """Draw the D cells and their seven chemotypes using the same map as formula assignment."""
+    row_count = len(VK20_HC_EDGES) - 1
+    for region in CLASSICAL_VK20_REGIONS.values():
+        for cell in region["cells"]:
+            col, row = divmod(cell - 1, row_count)
+            x0, x1 = VK20_OC_EDGES[col:col + 2]
+            y0, y1 = VK20_HC_EDGES[row:row + 2]
+            fig.add_shape(
+                type="rect", x0=x0, x1=x1, y0=y0, y1=y1,
+                fillcolor="rgba(0,0,0,0)" if is_heatmap else region["color"],
+                line=dict(color=region["color"], width=1.5),
+                opacity=0.8 if is_heatmap else 0.30,
+                layer="above" if is_heatmap else "below",
+            )
+            fig.add_annotation(
+                x=x0, y=y1, xanchor="left", yanchor="top", xshift=3, yshift=-2,
+                text=f"D{cell}", showarrow=False, font=dict(size=10, color="#F1F5F9"),
+                bgcolor="rgba(10,14,23,0.75)", borderpad=1,
+            )
+
+        # The first and last D cells are opposite corners of the rectangular region.
+        left, bottom = divmod(region["cells"][0] - 1, row_count)
+        right, top = divmod(region["cells"][-1] - 1, row_count)
+        fig.add_annotation(
+            x=(VK20_OC_EDGES[left] + VK20_OC_EDGES[right + 1]) / 2,
+            y=(VK20_HC_EDGES[bottom] + VK20_HC_EDGES[top + 1]) / 2,
+            yanchor="bottom", yshift=3,
+            text=f"<b>{region[lang]} ({region['code']})</b>",
+            showarrow=False, font=dict(size=12, color=region["color"]),
+            bgcolor="rgba(10,14,23,0.85)", borderpad=2,
+        )
+    fig.update_xaxes(tickvals=VK20_OC_EDGES)
+    fig.update_yaxes(tickvals=VK20_HC_EDGES)
 
 
 def render_fticr_studio(T: dict, lang: str):
@@ -480,7 +549,7 @@ def render_fticr_studio(T: dict, lang: str):
             y_max_plot = float(peaks_df["norm_intensity"].max() * 1.15) if not peaks_df.empty else 100.0
             fig_stick.update_layout(xaxis=dict(title=T[lang]["mz_axis"], gridcolor="#f1f3f5"), yaxis=dict(title=T[lang]["rel_int_axis"], range=[0, y_max_plot], gridcolor="#f1f3f5"),
                                     plot_bgcolor="white", height=500, margin=dict(l=45, r=30, t=30, b=40))
-            st_plotly(fig_stick)
+            st_plotly(fig_stick, filename=f"spectrum_{active_spectrum_name}", lang=lang)
 
     with st_sub2:
         if current_sample is None or current_sample["parsed_peaks"] is None or current_sample["parsed_peaks"].empty:
@@ -527,6 +596,7 @@ def render_fticr_studio(T: dict, lang: str):
                 ax2.axhline(0, color="black", linewidth=0.8); ax2.set_xlabel("m/z"); ax2.set_ylabel(T[lang]["res_ppm_axis"]); ax2.set_title(T[lang]["recal_title_after"]); ax2.grid(True, alpha=0.3)
                 plt.tight_layout()
                 st.pyplot(fig_rec)
+                get_plot_download_buttons(fig_rec, f"recalibration_{active_spectrum_name}", lang)
                 plt.close(fig_rec)
 
                 c_btn_r1, c_btn_r2 = st.columns([2, 1])
@@ -555,6 +625,11 @@ def render_fticr_studio(T: dict, lang: str):
             T[lang]["tab_kmd"],
             T[lang]["tab_vk20"],
         ])
+
+    assigned_data = current_sample.get("assigned_df") if current_sample else None
+    if assigned_data is not None and not assigned_data.empty:
+        # Rebuild these two display/export columns for restored spectra and language changes.
+        assigned_data = assigned_data.assign(**classical_vk20_assignments(assigned_data, lang))
 
     with st_sub_assign:
         if current_sample is None or current_sample["parsed_peaks"] is None or current_sample["parsed_peaks"].empty:
@@ -593,8 +668,8 @@ def render_fticr_studio(T: dict, lang: str):
                         ion_mode=ion_mode, max_charge=max_charge_val, iso_check=iso_chk, iso_strict=iso_strict_chk, lang=lang
                     )
                     current_sample["assigned_df"] = assigned_res
+                    assigned_data = assigned_res
 
-            assigned_data = current_sample["assigned_df"]
             if assigned_data is not None and not assigned_data.empty:
                 st.markdown("---")
                 m1, m2, m3, m4 = st.columns(4)
@@ -611,7 +686,7 @@ def render_fticr_studio(T: dict, lang: str):
                 with col_dl_f2:
                     if OPEN_FORMATS_AVAILABLE and export_mztab_m is not None:
                         mztab_str = export_mztab_m(assigned_data, sample_id=active_spectrum_name)
-                        st.download_button(label="📥 Экспорт mzTab-M (HUPO-PSI)", data=mztab_str.encode("utf-8"),
+                        st.download_button(label="📥 Экспериментальный экспорт mzTab-M / Experimental mzTab-M export", data=mztab_str.encode("utf-8"),
                                            file_name=f"{active_spectrum_name}.mzTab", mime="text/plain", key=f"dl_mztab_{active_spectrum_name}")
 
                 if CHEMO_PUBCHEM_AVAILABLE:
@@ -678,7 +753,6 @@ def render_fticr_studio(T: dict, lang: str):
                 render_sample_ai_card(active_spectrum_name, current_sample, lang=lang)
 
     with st_sub_vk:
-        assigned_data = current_sample.get("assigned_df") if current_sample else None
         if assigned_data is None or assigned_data.empty:
             st.warning(T[lang]["need_assign_first"])
         else:
@@ -688,41 +762,300 @@ def render_fticr_studio(T: dict, lang: str):
             palette = {"CHO": "#0020C2", "CHON": "#FF7F0E", "CHOS": "#2CA02C", "CHONS": "#D62728"}
 
             if proj_type == T[lang]["proj_vk"]:
-                show_bioclasses = st.checkbox(T[lang]["vk_show_bioclasses"], value=True, key=f"vk_bio_{active_spectrum_name}")
+                col_vm1, col_vm2 = st.columns([1, 1])
+                with col_vm1:
+                    vk_view_mode = st.radio(
+                        "📊 " + ("Режим визуализации формул:" if lang == "ru" else "Formula Visualization Mode:"),
+                        [
+                            "Точечная диаграмма (Scatter)" if lang == "ru" else "Scatter Points",
+                            "Тепловая карта плотности (2D Heatmap)" if lang == "ru" else "2D Density Heatmap",
+                        ],
+                        horizontal=True,
+                        key=f"vk_view_mode_{active_spectrum_name}"
+                    )
+                with col_vm2:
+                    show_bioclasses = st.checkbox(
+                        "📐 " + ("Отображать границы хемотипов" if lang == "ru" else "Display Chemotype Boundaries"),
+                        value=True,
+                        key=f"vk_bio_{active_spectrum_name}"
+                    )
+                    if show_bioclasses:
+                        chemotype_choice = st.radio(
+                            "🔬 " + ("Способ хемотипирования:" if lang == "ru" else "Chemotyping Method:"),
+                            [
+                                "Классический VK-20 (D1–D20)" if lang == "ru" else "Classical VK-20 (D1–D20)",
+                                "Современный биогеохимический (Minor et al. 2014)" if lang == "ru" else "Modern Biogeochemical (Minor et al. 2014)",
+                            ],
+                            horizontal=True,
+                            key=f"vk_chemotype_choice_{active_spectrum_name}"
+                        )
+                    else:
+                        chemotype_choice = None
+
+                is_classical = chemotype_choice and ("Классическ" in chemotype_choice or "Classical" in chemotype_choice)
+                is_heatmap = "Heatmap" in vk_view_mode or "Тепловая" in vk_view_mode
+
+                point_hover = "%{text}<extra></extra>"
+                if is_classical:
+                    point_hover = "%{text}<br>VK-20 · %{customdata[0]} · %{customdata[1]}<extra></extra>"
+                vk_columns = ["VK20_Cell", "Class_Classical_VK20"]
+
                 fig_vk = go.Figure()
+
+                # Наложение границ хемотипов (полигонов / сеток)
                 if show_bioclasses:
-                    for reg_key, reg_info in VAN_KREVELEN_REGIONS.items():
-                        oc_min, oc_max = reg_info["oc_range"]
-                        hc_min, hc_max = reg_info["hc_range"]
-                        fig_vk.add_shape(
-                            type="rect",
-                            x0=oc_min, x1=min(oc_max, 1.0),
-                            y0=hc_min, y1=min(hc_max, 2.2),
-                            fillcolor=reg_info["color"],
-                            line=dict(color=reg_info["border"], width=1.5, dash="dot"),
-                            layer="below",
+                    if is_classical:
+                        _add_classical_vk20_grid(fig_vk, lang, is_heatmap)
+                    else:
+                        # Современные регионы Minor et al. (2014)
+                        for reg_key, reg_info in VAN_KREVELEN_REGIONS.items():
+                            oc_min, oc_max = reg_info["oc_range"]
+                            hc_min, hc_max = reg_info["hc_range"]
+                            fig_vk.add_shape(
+                                type="rect",
+                                x0=oc_min, x1=min(oc_max, 1.0),
+                                y0=hc_min, y1=min(hc_max, 2.2),
+                                fillcolor=reg_info["color"],
+                                line=dict(color=reg_info["border"], width=1.5, dash="dot"),
+                                layer="below" if not is_heatmap else "above",
+                            )
+                            fig_vk.add_annotation(
+                                x=(oc_min + min(oc_max, 1.0)) / 2.0,
+                                y=(hc_min + min(hc_max, 2.2)) / 2.0,
+                                text=f"<b>{reg_info[lang]}</b>",
+                                showarrow=False,
+                                font=dict(size=10, color=reg_info["border"]),
+                                bgcolor="rgba(255, 255, 255, 0.75)" if is_heatmap else None,
+                                opacity=0.85,
+                            )
+
+                if is_heatmap:
+                    # Режим плавной 2D Тепловой карты (Gaussian KDE Glow с округлыми формами)
+                    c_hm1, c_hm2, c_hm3, c_hm4 = st.columns([1, 1, 1, 1])
+                    with c_hm1:
+                        hm_metric = st.selectbox(
+                            "⚖️ " + ("Базис плотности:" if lang == "ru" else "Density Metric:"),
+                            [
+                                "По числу формул (Formula Count)" if lang == "ru" else "Formula Count",
+                                "Взвешенная по интенсивности (Intensity-weighted)" if lang == "ru" else "Intensity-weighted",
+                            ],
+                            key=f"vk_hm_metric_{active_spectrum_name}"
                         )
-                        fig_vk.add_annotation(
-                            x=(oc_min + min(oc_max, 1.0)) / 2.0,
-                            y=(hc_min + min(hc_max, 2.2)) / 2.0,
-                            text=f"<b>{reg_info[lang]}</b>",
-                            showarrow=False,
-                            font=dict(size=10, color=reg_info["border"]),
-                            opacity=0.75,
+                    with c_hm2:
+                        hm_style = st.selectbox(
+                            "🌐 " + ("Стиль округлости:" if lang == "ru" else "Smooth Style:"),
+                            [
+                                "Округлое гауссово свечение (Gaussian Glow)" if lang == "ru" else "Gaussian Glow (Smooth)",
+                                "Округлые изолинии (Smoothed Contours)" if lang == "ru" else "Smoothed Contours",
+                            ],
+                            key=f"vk_hm_style_{active_spectrum_name}"
+                        )
+                    with c_hm3:
+                        hm_cmap = st.selectbox(
+                            "🎨 " + ("Цветовая шкала:" if lang == "ru" else "Colormap:"),
+                            ["Turbo", "Spectral_r", "Plasma", "RdYlBu_r", "YlOrRd", "Hot", "Viridis", "Inferno"],
+                            index=0,
+                            key=f"vk_hm_cmap_{active_spectrum_name}"
+                        )
+                    with c_hm4:
+                        hm_sigma = st.slider(
+                            "⭕ " + ("Округлость / Сглаживание (σ):" if lang == "ru" else "Roundness / Smoothing (σ):"),
+                            min_value=1.5, max_value=8.0, value=3.8, step=0.5,
+                            key=f"vk_hm_sigma_{active_spectrum_name}"
                         )
 
-                for cls in ["CHO", "CHON", "CHOS", "CHONS"]:
-                    sub = assigned_data[assigned_data["Hetero_Class"] == cls]
-                    if sub.empty: continue
-                    fig_vk.add_trace(go.Scattergl(
-                        x=sub["O/C"], y=sub["H/C"], mode="markers", name=f"{cls} ({len(sub):,})",
-                        marker=dict(color=palette[cls], size=2.0 + 5.0 * (sub["norm_intensity"] / 100.0) ** pow_exp, opacity=0.65),
-                        text=[f"<b>{r.get('Formula', '')}</b><br>m/z: {r['mass']:.4f}<br>AI: {r.get('AI', 0):.2f}" for _, r in sub.iterrows()], hoverinfo="text"
-                    ))
-                fig_vk.update_layout(xaxis=dict(title=T[lang]["oc_axis"], range=[0.0, 1.0], gridcolor="#f1f3f5"), yaxis=dict(title=T[lang]["hc_axis"], range=[0.2, 2.2], gridcolor="#f1f3f5"), plot_bgcolor="white", height=560)
-                st_plotly(fig_vk)
+                    c_opt_pts1, c_opt_pts2 = st.columns([1, 1])
+                    with c_opt_pts1:
+                        show_hm_points = st.checkbox(
+                            "📍 " + ("Отображать точки формул поверх свечения (как на скрине)" if lang == "ru" else "Show formula points over glow (as in screenshot)"),
+                            value=True,
+                            key=f"vk_hm_pts_{active_spectrum_name}"
+                        )
+                    with c_opt_pts2:
+                        hm_opacity = st.slider(
+                            "👁️ " + ("Непрозрачность тепловой карты:" if lang == "ru" else "Heatmap Opacity:"),
+                            min_value=0.30, max_value=1.00, value=0.88, step=0.05,
+                            key=f"vk_hm_opacity_{active_spectrum_name}"
+                        )
 
-                bio_dist = get_biomolecular_distribution(assigned_data, lang=lang)
+                    sub_valid = assigned_data[
+                        (assigned_data["O/C"] >= 0.0) & (assigned_data["O/C"] <= 1.0) &
+                        (assigned_data["H/C"] >= 0.2) & (assigned_data["H/C"] <= 2.2) &
+                        assigned_data["O/C"].notna() & assigned_data["H/C"].notna()
+                    ].copy()
+
+                    weights = sub_valid["norm_intensity"].values if ("Intensity" in hm_metric or "интенсивн" in hm_metric) else None
+
+                    # Высокое разрешение сетки (120x120) для непрерывных плавных округлых форм
+                    grid_res = 120
+                    hist_2d, x_edges, y_edges = np.histogram2d(
+                        sub_valid["O/C"].values,
+                        sub_valid["H/C"].values,
+                        bins=grid_res,
+                        range=[[0.0, 1.0], [0.2, 2.2]],
+                        weights=weights
+                    )
+                    x_centers = 0.5 * (x_edges[:-1] + x_edges[1:])
+                    y_centers = 0.5 * (y_edges[:-1] + y_edges[1:])
+                    raw_z = hist_2d.T
+
+                    # Применение 2D гауссова фильтра (KDE) для создания шелковистых округлых облаков свечения
+                    if GAUSSIAN_FILTER_AVAILABLE and gaussian_filter is not None:
+                        smooth_z = gaussian_filter(raw_z, sigma=hm_sigma, mode="constant", cval=0.0)
+                    else:
+                        smooth_z = raw_z
+
+                    # Порог отсечения для чистого прозрачного фона вне зон концентрации
+                    z_max = float(np.nanmax(smooth_z)) if len(smooth_z) > 0 else 1.0
+                    threshold = z_max * 0.015
+                    z_display = np.where(smooth_z < threshold, np.nan, smooth_z)
+
+                    cb_title = "Относ. интенсивность" if ("Intensity" in hm_metric or "интенсивн" in hm_metric) else "Число формул"
+                    if lang == "en":
+                        cb_title = "Rel. Intensity" if ("Intensity" in hm_metric or "интенсивн" in hm_metric) else "Formula Count"
+
+                    if "Contours" in hm_style or "изолинии" in hm_style:
+                        fig_vk.add_trace(go.Contour(
+                            x=x_centers,
+                            y=y_centers,
+                            z=z_display,
+                            colorscale=hm_cmap,
+                            contours_coloring="heatmap",
+                            line_smoothing=1.3,
+                            opacity=hm_opacity,
+                            colorbar=dict(title=dict(text=cb_title, side="right"), len=0.85),
+                            hovertemplate="<b>O/C:</b> %{x:.3f}<br><b>H/C:</b> %{y:.3f}<br><b>" + cb_title + ":</b> %{z:.2f}<extra></extra>"
+                        ))
+                    else:
+                        fig_vk.add_trace(go.Heatmap(
+                            x=x_centers,
+                            y=y_centers,
+                            z=z_display,
+                            colorscale=hm_cmap,
+                            zsmooth="best",  # Билинейно-бикубическая интерполяция Plotly для абсолютной округлости
+                            opacity=hm_opacity,
+                            colorbar=dict(title=dict(text=cb_title, side="right"), len=0.85),
+                            hovertemplate="<b>O/C:</b> %{x:.3f}<br><b>H/C:</b> %{y:.3f}<br><b>" + cb_title + ":</b> %{z:.2f}<extra></extra>"
+                        ))
+
+                    # Если включено отображение точек поверх плавного свечения (как на скрине):
+                    if show_hm_points and not sub_valid.empty:
+                        palette_pts = {"CHO": "#1e3a8a", "CHON": "#7c2d12", "CHOS": "#064e3b", "CHONS": "#7f1d1d"}
+                        for cls in ["CHO", "CHON", "CHOS", "CHONS"]:
+                            cls_sub = sub_valid[sub_valid["Hetero_Class"] == cls] if "Hetero_Class" in sub_valid.columns else sub_valid
+                            if cls_sub.empty: continue
+                            fig_vk.add_trace(go.Scattergl(
+                                x=cls_sub["O/C"], y=cls_sub["H/C"],
+                                mode="markers",
+                                name=f"{cls} ({len(cls_sub):,})",
+                                marker=dict(
+                                    color="#0f172a" if "Hetero_Class" not in cls_sub.columns else palette_pts.get(cls, "#0f172a"),
+                                    size=3.5,
+                                    opacity=0.45,
+                                    line=dict(color="white", width=0.5)
+                                ),
+                                text=[
+                                    f"<b>{r.get('Formula', 'Peak')}</b><br>m/z: {r.get('mass', 0):.4f}<br>AI: {r.get('AI', 0):.2f}<br>O/C: {r['O/C']:.3f}, H/C: {r['H/C']:.3f}"
+                                    for _, r in cls_sub.iterrows()
+                                ],
+                                customdata=cls_sub[vk_columns].fillna("—") if is_classical else None,
+                                hovertemplate=point_hover
+                            ))
+
+                    # Аналитическая плашка Hotspot
+                    if len(sub_valid) > 0 and z_max > 0:
+                        max_idx = np.unravel_index(np.argmax(smooth_z), smooth_z.shape)
+                        peak_oc = x_centers[max_idx[1]]
+                        peak_hc = y_centers[max_idx[0]]
+                        peak_val = raw_z[max_idx]
+                        peak_chemotype = classify_classical_vk20(pd.Series({"O/C": peak_oc, "H/C": peak_hc}), lang=lang) if is_classical else "Классифицировано"
+                        st.caption(
+                            f"🔥 **Эпицентр максимальной концентрации (Hotspot):** O/C = {peak_oc:.2f}, H/C = {peak_hc:.2f} "
+                            f"| **Макс. значение ({cb_title}):** {peak_val:.1f} | **Локальный хемотип:** {peak_chemotype} | Всего формул: {len(sub_valid):,}"
+                            if lang == "ru" else
+                            f"🔥 **Maximum Density Hotspot:** O/C = {peak_oc:.2f}, H/C = {peak_hc:.2f} "
+                            f"| **Peak ({cb_title}):** {peak_val:.1f} | **Local Chemotype:** {peak_chemotype} | Total formulas: {len(sub_valid):,}"
+                        )
+
+                else:
+                    # Режим точечной диаграммы (Scatter)
+                    for cls in ["CHO", "CHON", "CHOS", "CHONS"]:
+                        sub = assigned_data[assigned_data["Hetero_Class"] == cls]
+                        if sub.empty: continue
+                        fig_vk.add_trace(go.Scattergl(
+                            x=sub["O/C"], y=sub["H/C"], mode="markers", name=f"{cls} ({len(sub):,})",
+                            marker=dict(
+                                color=palette[cls], opacity=0.65,
+                                size=2.0 + 5.0 * (sub["norm_intensity"] / 100.0) ** pow_exp,
+                                line=dict(color="#F1F5F9", width=0.6) if is_classical else None,
+                            ),
+                            text=[f"<b>{r.get('Formula', '')}</b><br>m/z: {r['mass']:.4f}<br>AI: {r.get('AI', 0):.2f}" for _, r in sub.iterrows()],
+                            customdata=sub[vk_columns].fillna("—") if is_classical else None,
+                            hovertemplate=point_hover,
+                        ))
+
+                fig_vk.update_layout(
+                    xaxis=dict(title=T[lang]["oc_axis"], range=[0.0, 1.0], gridcolor="#f1f3f5"),
+                    yaxis=dict(title=T[lang]["hc_axis"], range=[0.2, 2.2], gridcolor="#f1f3f5"),
+                    plot_bgcolor="white",
+                    height=580
+                )
+                st_plotly(fig_vk, filename=f"van_krevelen_{active_spectrum_name}", lang=lang)
+
+                col_sch1, col_sch2 = st.columns([3, 1])
+                with col_sch1:
+                    default_scheme_idx = 0 if is_classical else 1
+                    class_scheme_choice = st.selectbox(
+                        "📚 Схема классификации формул (Лабораторные стандарты):" if lang == "ru" else "📚 Classification Scheme (Lab Standards):",
+                        [
+                            "Классическая сетка VK-20 (D1–D20)" if lang == "ru" else "Classical VK-20 grid (D1–D20)",
+                            "Perminova (2019) [Pure & Appl. Chem. 91(5)]",
+                            "Kellerman et al. (2014) [Nat. Commun. 5:3804]",
+                            "Laszakovits & MacKay (2021) [JASMS 33(1)]",
+                            "Van Krevelen Regions (Minor et al. 2014)",
+                        ],
+                        index=default_scheme_idx,
+                        key=f"vk_class_scheme_{active_spectrum_name}"
+                    )
+                with col_sch2:
+                    st.write("")
+                    with st.popover("ℹ️ Источники классификаций" if lang == "ru" else "ℹ️ Classification References"):
+                        st.markdown("""
+- **Классическая сетка VK-20** группирует формулы по O/C и H/C в ячейках D1–D20. Точки на внутренних границах относятся к ячейке справа или сверху. Внешние границы входят в сетку.
+- **Perminova (2019)**: *Pure Appl. Chem.* 91(5), 851–864. Основное лабораторное разбиение: конденсированные таннины, гидролизуемые таннины, углеводы, белки, липиды, фенилизопропаноиды, терпеноиды, CRAM.
+- **Kellerman et al. (2014)**: *Nat. Commun.* 5, 3804. По насыщенности/ненасыщенности, O/C, AI и N.
+- **Laszakovits & MacKay (2021)**: *J. Am. Soc. Mass Spectrom.* 33(1), 198–202. Основные биомолекулы: lignin, tannin, peptide, lipid, carbohydrate, aminosugar.
+- **Minor et al. (2014) / Sleighter & Hatcher (2007)**: Геометрические полигоны диаграммы Ван-Кревелена.
+                        """ if lang == "ru" else """
+- **The classical VK-20 grid** groups formulas by O/C and H/C in cells D1–D20. Points on internal edges belong to the cell on the right or above. The outer edges are included.
+- **Perminova (2019)**: *Pure Appl. Chem.* 91(5), 851–864. Primary laboratory standard.
+- **Kellerman et al. (2014)**: *Nat. Commun.* 5, 3804. Saturation, O/C, AI, and N pools.
+- **Laszakovits & MacKay (2021)**: *JASMS* 33(1), 198–202. Key biomacromolecular types.
+- **Minor et al. (2014)**: Van Krevelen geometric bounding boxes.
+                        """)
+
+                scheme_code = "classical_vk20" if ("Классическ" in class_scheme_choice or "Classical" in class_scheme_choice) else (
+                    "perminova" if "Perminova" in class_scheme_choice else (
+                        "kellerman" if "Kellerman" in class_scheme_choice else (
+                            "laszakovits" if "Laszakovits" in class_scheme_choice else "regions"
+                        )
+                    )
+                )
+                bio_dist = get_biomolecular_distribution(assigned_data, lang=lang, scheme=scheme_code)
+
+                # Блок дескриптора CRAM по Hertkorn et al. (2006)
+                cram_info = get_cram_metrics(assigned_data)
+                st.info(
+                    f"🧬 **CRAM (Carboxylic-Rich Alicyclic Molecules)** по Hertkorn et al. (2006): "
+                    f"**{cram_info['CRAM_pct']:.1f}%** по числу формул ({cram_info['CRAM_count']} шт.) | "
+                    f"**{cram_info['CRAM_weight_pct']:.1f}%** взвешено по интенсивности пиков. "
+                    f"*(Критерии: 0.30 ≤ DBE/C ≤ 0.68, 0.20 ≤ DBE/H ≤ 0.95, 0.77 ≤ DBE/O ≤ 1.75, AI < 0.50)*"
+                    if lang == "ru" else
+                    f"🧬 **CRAM (Carboxylic-Rich Alicyclic Molecules)** per Hertkorn et al. (2006): "
+                    f"**{cram_info['CRAM_pct']:.1f}%** of formulas ({cram_info['CRAM_count']} formulas) | "
+                    f"**{cram_info['CRAM_weight_pct']:.1f}%** intensity-weighted. "
+                    f"*(Criteria: 0.30 ≤ DBE/C ≤ 0.68, 0.20 ≤ DBE/H ≤ 0.95, 0.77 ≤ DBE/O ≤ 1.75, AI < 0.50)*"
+                )
                 if bio_dist:
                     st.markdown(f"##### {T[lang]['vk_bioclass_dist_title']}")
                     b_col1, b_col2 = st.columns([1, 2])
@@ -733,14 +1066,19 @@ def render_fticr_studio(T: dict, lang: str):
                         ])
                         st_df(df_bio)
                     with b_col2:
+                        classical_color_map = {
+                            region[lang]: region["color"] for region in CLASSICAL_VK20_REGIONS.values()
+                        }
                         fig_bio = px.bar(
                             df_bio, x=T[lang]["vk_bioclass_col"], y=T[lang]["vk_bioclass_pct"],
-                            color=T[lang]["vk_bioclass_col"], text=T[lang]["vk_bioclass_pct"],
+                            color=T[lang]["vk_bioclass_col"],
+                            color_discrete_map=classical_color_map if "classical" in scheme_code else None,
+                            text=T[lang]["vk_bioclass_pct"],
                             template="plotly_white", height=280,
                         )
                         fig_bio.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
                         fig_bio.update_layout(showlegend=False, yaxis_title="%", xaxis_title="", margin=dict(l=10, r=10, t=10, b=10))
-                        st_plotly(fig_bio)
+                        st_plotly(fig_bio, filename=f"bioclasses_{active_spectrum_name}", lang=lang)
 
                 if CHEMO_PUBCHEM_AVAILABLE and "Formula" in assigned_data.columns:
                     st.markdown("---")
@@ -813,7 +1151,7 @@ def render_fticr_studio(T: dict, lang: str):
                 fig_dbe.add_trace(go.Scatter(x=c_line, y=c_line * 0.9, mode="lines", name="Planar limit", line=dict(color="red", dash="dot")))
 
                 fig_dbe.update_layout(xaxis=dict(title="Carbon (C)", gridcolor="#f1f3f5"), yaxis=dict(title="DBE", gridcolor="#f1f3f5"), plot_bgcolor="white", height=560)
-                st_plotly(fig_dbe)
+                st_plotly(fig_dbe, filename=f"dbe_vs_c_{active_spectrum_name}", lang=lang)
             else:
                 avail_cols = [c for c in ["mass", "intensity", "norm_intensity", "C", "H", "O", "N", "S", "H/C", "O/C", "DBE", "AI", "AI_mod"] if c in assigned_data.columns]
                 c1, c2, c3 = st.columns(3)
@@ -822,7 +1160,7 @@ def render_fticr_studio(T: dict, lang: str):
                 with c3: cc = st.selectbox("Color:", avail_cols, index=min(2, len(avail_cols)-1), key=f"cust_c_{active_spectrum_name}")
                 fig_cust = px.scatter(assigned_data, x=cx, y=cy, color=cc, color_continuous_scale="Viridis", opacity=0.7)
                 fig_cust.update_layout(height=560, plot_bgcolor="white")
-                st_plotly(fig_cust)
+                st_plotly(fig_cust, filename=f"custom_diagram_{active_spectrum_name}", lang=lang)
 
     with st_sub_kmd:
         st.subheader(f"{T[lang]['tab_kmd']}: {active_spectrum_name if active_spectrum_name else ''}")
@@ -846,7 +1184,7 @@ def render_fticr_studio(T: dict, lang: str):
                 opacity=0.7, height=540, labels={"NKM": T[lang]["kmd_x_axis"].format(base=base_label), "KMD": T[lang]["kmd_y_axis"].format(base=base_label)}
             )
             fig_kmd.update_layout(plot_bgcolor="white")
-            st_plotly(fig_kmd)
+            st_plotly(fig_kmd, filename=f"kmd_{base_choice}_{active_spectrum_name}", lang=lang)
 
     with st_sub_vk20:
         st.subheader(f"{T[lang]['tab_vk20']}: {active_spectrum_name if active_spectrum_name else ''}")
@@ -854,25 +1192,59 @@ def render_fticr_studio(T: dict, lang: str):
         if assigned_df is None or assigned_df.empty:
             st.warning(T[lang]["need_assign_first"])
         else:
-            pct_count, pct_weight, feat_df = compute_vk20_grid(assigned_df)
+            pct_count, pct_weight, feat_df = compute_vk20_grid(assigned_df, lang=lang)
             metric_mode = st.radio(T[lang]["vk20_basis"], [T[lang]["vk20_opt_count"], T[lang]["vk20_opt_weight"]], horizontal=True, key=f"vk20_mode_{active_spectrum_name}")
             active_matrix = pct_count if metric_mode == T[lang]["vk20_opt_count"] else pct_weight
 
             fig_hm, ax_hm = plt.subplots(figsize=(9, 5.5), dpi=120)
-            im = ax_hm.imshow(active_matrix, origin="lower", cmap="YlOrRd", aspect="auto")
-            ax_hm.set_xticks(range(4)); ax_hm.set_xticklabels(["C1 [0-0.25)", "C2 [0.25-0.5)", "C3 [0.5-0.75)", "C4 [0.75-1.0]"], fontsize=8)
-            ax_hm.set_yticks(range(5)); ax_hm.set_yticklabels(["R1 [0.2-0.6)", "R2 [0.6-1.0)", "R3 [1.0-1.4)", "R4 [1.4-1.8)", "R5 [1.8-2.2]"], fontsize=8)
+            im = ax_hm.imshow(active_matrix, origin="lower", cmap="YlOrRd", extent=[0.0, 1.0, 0.2, 2.2], aspect="auto")
+
+            # Незаметные точки спектра на фоне
+            if not assigned_df.empty:
+                pts = assigned_df[
+                    (assigned_df["O/C"] >= 0.0) & (assigned_df["O/C"] <= 1.0) &
+                    (assigned_df["H/C"] >= 0.2) & (assigned_df["H/C"] <= 2.2) &
+                    assigned_df["O/C"].notna() & assigned_df["H/C"].notna()
+                ]
+                ax_hm.scatter(pts["O/C"], pts["H/C"], s=3.5, color="#1e293b", alpha=0.25, edgecolors="none")
+
+            # Разделительные линии сетки 20 ячеек
+            for oc_l in [0.25, 0.50, 0.75]:
+                ax_hm.axvline(oc_l, color="gray", linestyle=":", linewidth=0.8, alpha=0.4)
+            for hc_l in [0.6, 1.0, 1.4, 1.8]:
+                ax_hm.axhline(hc_l, color="gray", linestyle=":", linewidth=0.8, alpha=0.4)
+
+            ax_hm.set_xticks([0.125, 0.375, 0.625, 0.875])
+            ax_hm.set_xticklabels(["C1 [0-0.25)", "C2 [0.25-0.5)", "C3 [0.5-0.75)", "C4 [0.75-1.0]"], fontsize=8)
+            ax_hm.set_yticks([0.4, 0.8, 1.2, 1.6, 2.0])
+            ax_hm.set_yticklabels(["R1 [0.2-0.6)", "R2 [0.6-1.0)", "R3 [1.0-1.4)", "R4 [1.4-1.8)", "R5 [1.8-2.2]"], fontsize=8)
             ax_hm.set_title(T[lang]["vk20_heatmap_title"].format(mode=metric_mode), fontsize=10)
+
             for r in range(5):
+                y_mid = 0.2 + (r + 0.5) * 0.4
                 for c in range(4):
+                    x_mid = (c + 0.5) * 0.25
                     val = active_matrix[r, c]
-                    ax_hm.text(c, r, f"VK_{1 + r * 4 + c}\n{val:.1f}%", ha="center", va="center", color="white" if val > (active_matrix.max() * 0.65) else "black", fontsize=8, fontweight="bold")
+                    ax_hm.text(
+                        x_mid, y_mid,
+                        f"VK_{1 + r * 4 + c}\n{val:.1f}%",
+                        ha="center", va="center",
+                        color="white" if val > (active_matrix.max() * 0.65) else "black",
+                        fontsize=8, fontweight="bold"
+                    )
+
             plt.colorbar(im, ax=ax_hm, pad=0.02)
             plt.tight_layout()
             st.pyplot(fig_hm)
+            get_plot_download_buttons(fig_hm, f"vk20_heatmap_{active_spectrum_name}", lang)
             plt.close(fig_hm)
+
             st_df(feat_df)
             st.download_button(label=T[lang]["vk20_dl_csv"], data=feat_df.to_csv(index=False).encode("utf-8"), file_name=f"{active_spectrum_name}_vk20.csv", mime="text/csv", key=f"dl_vk20_{active_spectrum_name}")
+            with st.expander("📖 " + ("Химическая интерпретация 20 ячеек Ван-Кревелена (Perminova I.V., 2019)" if lang == "ru" else "Chemical Interpretation of 20 VK Cells (Perminova 2019)"), expanded=False):
+                st.caption("Каждому квадрату сетки Ван-Кревелена соответствует определенный биогеохимический класс макромолекул (Perminova I.V., Pure Appl. Chem. 2019, 91(5), 851–864):")
+                for _, r_desc in feat_df.iterrows():
+                    st.markdown(f"- **{r_desc['Cell']}** ({r_desc['H/C_range']} H/C, {r_desc['O/C_range']} O/C): **{r_desc['Chemical_Class']}** — *{r_desc['Description']}*")
 
     with stage3:
         st_sub_cmp, st_sub_tmds, st_sub_desc = st.tabs([
@@ -1041,7 +1413,7 @@ In high-resolution mass spectrometry of natural waters (Lake Baikal) and industr
                             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
                         )
                         st.caption(T[lang]["nav_caption"])
-                        st_plotly(fig_cmp_inter)
+                        st_plotly(fig_cmp_inter, download=False)
 
                         fig_cmp_mpl, ax_cmp_mpl = plt.subplots(figsize=(12, 7.5), dpi=150)
                         if not assigned_a_common.empty:
@@ -1104,7 +1476,7 @@ In high-resolution mass spectrometry of natural waters (Lake Baikal) and industr
                         margin=dict(l=45, r=30, t=30, b=40),
                     )
                     st.caption(T[lang]["nav_caption"])
-                    st_plotly(fig_mir_inter)
+                    st_plotly(fig_mir_inter, download=False)
 
                     fig_mir_mpl, ax_mir_mpl = plt.subplots(figsize=(12, 5), dpi=150)
                     ax_mir_mpl.vlines(peaks_a["mass"], 0, ia_norm, color="#0020C2", linewidth=0.6, alpha=0.7, label=f"{name_a} (+)")
@@ -1253,7 +1625,7 @@ In high-resolution mass spectrometry of natural waters (Lake Baikal) and industr
 
                     fig_tmds = px.bar(tmds_sum, x="Transformation", y="Count", color="Flux_Type", text=tmds_sum["Share_pct"].apply(lambda v: f"{v:.1f}%"))
                     fig_tmds.update_layout(showlegend=True, xaxis_tickangle=-25, height=420)
-                    st_plotly(fig_tmds)
+                    st_plotly(fig_tmds, filename=f"tmds_fluxes_{active_spectrum_name}", lang=lang)
                     st_df(tmds_sum)
             elif tmds_view_mode == T[lang]["tmds_mode_pathways"]:
                 top_pks = work_peaks.sort_values("intensity", ascending=False).head(40).sort_values("mass")
@@ -1381,7 +1753,7 @@ In high-resolution mass spectrometry of natural waters (Lake Baikal) and industr
                         yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
                         height=560, plot_bgcolor="white"
                     )
-                    st_plotly(fig_net)
+                    st_plotly(fig_net, filename=f"tmds_network_{active_spectrum_name}", lang=lang)
 
                     if not hubs_df.empty:
                         st.markdown(f"##### {T[lang]['tmds_hubs_title']}")

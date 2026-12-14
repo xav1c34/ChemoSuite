@@ -23,6 +23,11 @@ def test_classify_feature_blocks():
     assert mapping["Random_Col"] == "Other"
 
 
+def test_explicit_modality_prefix_takes_priority_over_generic_names():
+    mapping = chemo_ml.classify_feature_blocks(["FTIR_AI", "NMR_aromaticity", "Elem_NOSC", "IRMS_d13c", "EEM_C1"])
+    assert mapping == {"FTIR_AI": "FTIR", "NMR_aromaticity": "NMR", "Elem_NOSC": "Elemental", "IRMS_d13c": "IRMS", "EEM_C1": "EEM-PARAFAC"}
+
+
 def test_merge_feature_blocks():
     """Тест слияния таблиц признаков с нечетким сопоставлением Sample_ID."""
     df_ft = pd.DataFrame({"Sample_ID": ["Sample_1.csv", "Sample_2.csv"], "VK_5": [12.5, 3.2]})
@@ -35,6 +40,12 @@ def test_merge_feature_blocks():
     assert "VK_5" in merged.columns
     assert "HIX" in merged.columns
     assert "E2_E3" in merged.columns
+
+
+def test_merge_rejects_duplicate_normalized_ids():
+    df = pd.DataFrame({"Sample_ID": ["Sample_1.csv", "sample_1"], "VK_5": [1, 2]})
+    with pytest.raises(ValueError, match="Duplicate"):
+        chemo_ml.merge_feature_blocks(df)
 
 
 def test_prepare_fused_features_low_and_mid():
@@ -98,6 +109,9 @@ def test_train_plsda_model_metrics():
     assert "Q2" in res and res["Q2"] > 50.0  # Для четко разделенного бенчмарка Q2 высокий
     assert "Accuracy" in res and res["Accuracy"] >= 90.0
     assert "Confusion_Matrix" in res
+    expected_cv = (res["y_cv_pred"].reshape(-1) >= 0.5).astype(int)
+    np.testing.assert_array_equal(res["CV_Class_Predictions"], expected_cv)
+    assert res["CV_Accuracy"] == pytest.approx(np.mean(expected_cv == y.values) * 100)
     assert res["Confusion_Matrix"].shape == (2, 2)
     assert "Block_Contributions" in res
 
@@ -114,6 +128,26 @@ def test_train_plsda_model_metrics():
     assert "Descriptor" in vip_df.columns
     assert "VIP" in vip_df.columns
     assert "Block" in vip_df.columns
+
+
+@pytest.mark.parametrize("trainer", [chemo_ml.train_plsda_model, chemo_ml.train_oplsda_model, chemo_ml.train_splsda_model])
+def test_grouped_cv_keeps_replicates_together(trainer):
+    rng = np.random.default_rng(13)
+    groups = np.repeat(np.arange(8), 2)
+    labels = np.repeat([0, 1, 0, 1, 0, 1, 0, 1], 2)
+    frame = pd.DataFrame(rng.normal(size=(16, 4)), columns=["VK_1", "VK_2", "FI", "HIX"])
+    result = trainer(frame, labels, groups=groups)
+    assert result["CV_Scheme"] == "group-5-fold"
+    for test in result["CV_Test_Indices"]:
+        train = np.setdiff1d(np.arange(len(groups)), test)
+        assert not set(groups[train]) & set(groups[test])
+    assert sum(map(len, result["CV_Test_Indices"])) == len(groups)
+
+
+def test_grouped_cv_rejects_missing_class_in_training_fold():
+    X = pd.DataFrame({"VK_1": [1., 2., 3., 4.], "FI": [2., 3., 4., 5.]})
+    with pytest.raises(ValueError, match="all classes"):
+        chemo_ml.train_plsda_model(X, [0, 0, 1, 1], groups=["a", "a", "b", "b"])
 
 
 def test_hotelling_ellipse():

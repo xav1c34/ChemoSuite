@@ -1,4 +1,5 @@
 # app.py — ChemoSuite Unified Analytical Platform
+import html
 import os
 from pathlib import Path
 import sys
@@ -1711,6 +1712,13 @@ with st.sidebar:
 
     st.markdown("---")
 
+    try:
+        from views.common import render_export_settings_panel
+
+        render_export_settings_panel(lang=lang)
+    except Exception:
+        pass
+
     # Fallback для старых версий Streamlit без st.dialog
     if not hasattr(st, "dialog") and PROJECT_IO_AVAILABLE and project_io is not None:
         with st.expander(T[lang]["proj_expander_title"], expanded=False):
@@ -1858,28 +1866,36 @@ except Exception:
 
 _telemetry_html = "".join(_chips)
 _telemetry_caption = "Live Modalities:" if lang == "en" else "Телеметрия сессии:"
-_version_tag = '<span style="background: rgba(37,99,235,0.08); color: #1d4ed8; border: 1px solid rgba(37,99,235,0.25); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; font-family: var(--nl-font-mono);">v3.0.0 Pro</span>'
+_version_tag = '<span style="background: rgba(37,99,235,0.08); color: #3b82f6; border: 1px solid rgba(37,99,235,0.25); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; font-family: var(--nl-font-mono);">v3.5 Pro</span>'
+_active_sample_str = st.session_state.get("active_spectrum_name") or st.session_state.get("eem_active_sample") or ""
+_active_sample_safe = html.escape(str(_active_sample_str)) if _active_sample_str else ""
+_active_sample_chip = f'<span class="sample-tag warning" style="font-family: var(--nl-font-mono); font-size: 11px; padding: 4px 10px;">📁 {_active_sample_safe}</span>' if _active_sample_safe else ""
+_active_module_safe = html.escape(str(active_module))
 
-platform_hdr_html = f"""
-<div class="nordic-app-header">
-  <div class="nordic-header-top">
-    <div class="nordic-brand-lockup">
-      <div class="nordic-brand-icon">⚗️</div>
-      <div class="nordic-brand-titles">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <h2 class="nordic-brand-title">{T[lang]["header_title"]}</h2>
-          {_version_tag}
-        </div>
-        <p class="nordic-brand-subtitle">{T[lang]["header_subtitle"]}</p>
-      </div>
-    </div>
-  </div>
-  <div class="nordic-telemetry-strip">
-    <span class="telemetry-caption">{_telemetry_caption}</span>
-    {_telemetry_html}
-  </div>
-</div>
-"""
+platform_hdr_html = (
+    '<div class="nordic-app-header">'
+    '<div class="nordic-header-top">'
+    '<div class="nordic-brand-lockup">'
+    '<div class="nordic-brand-icon">⚗️</div>'
+    '<div class="nordic-brand-titles">'
+    '<div style="display: flex; align-items: center; gap: 8px;">'
+    f'<h2 class="nordic-brand-title">{T[lang]["header_title"]}</h2>'
+    f'{_version_tag}'
+    '</div>'
+    f'<p class="nordic-brand-subtitle">{T[lang]["header_subtitle"]}</p>'
+    '</div>'
+    '</div>'
+    '<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">'
+    f'{_active_sample_chip}'
+    f'<span class="sample-tag primary" style="font-weight: 600; font-size: 12px; padding: 4px 12px;">🎯 {_active_module_safe}</span>'
+    '</div>'
+    '</div>'
+    '<div class="nordic-telemetry-strip">'
+    f'<span class="telemetry-caption">{_telemetry_caption}</span>'
+    f'{_telemetry_html}'
+    '</div>'
+    '</div>'
+)
 st.markdown(platform_hdr_html, unsafe_allow_html=True)
 
 

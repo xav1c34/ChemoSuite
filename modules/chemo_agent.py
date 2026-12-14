@@ -1127,7 +1127,7 @@ def compute_cross_modal_insights(multimodal_data: Dict[str, Any]) -> List[Dict[s
         insights.append({
             "category": "Супрамолекулярная структура",
             "status": f"🧬 Коэффициент агрегации: {ar:.1f}x",
-            "detail": f"Кажущаяся гидродинамическая масса в растворе (SEC $M_w = {sec_mw:.0f}$ Da) превышает массу индивидуальных ионизированных мономеров (FT-ICR $M_n = {fticr_mn:.0f}$ Da) в {ar:.1f} раз. Это подтверждает супрамолекулярную ассоциацию олигомеров РОВ.",
+            "detail": f"Отношение SEC $M_w = {sec_mw:.0f}$ Da к FT-ICR $M_n = {fticr_mn:.0f}$ Da составляет {ar:.1f}. Методы измеряют разные свойства и фракции; это отношение само по себе не подтверждает агрегацию.",
         })
 
     # 3. Technogenic Lignin & Sulfate Markers
@@ -1148,8 +1148,8 @@ def compute_cross_modal_insights(multimodal_data: Dict[str, Any]) -> List[Dict[s
     if len(lignin_flags) >= 2:
         insights.append({
             "category": "Техногенный след / Шлам-лигнин",
-            "status": "🚨 Обнаружен устойчивый маркерный кластер лигнина/сульфонатов",
-            "detail": "Кросс-модальное совпадение: " + "; ".join(lignin_flags) + ". Высокая вероятность техногенного вклада сульфатного лигнина.",
+            "status": "Обнаружены признаки, требующие дополнительной проверки",
+            "detail": "Наблюдаемые признаки: " + "; ".join(lignin_flags) + ". Эти признаки неспецифичны и не устанавливают источник или вероятность загрязнения.",
         })
 
     # 4. Raman Carbonaceous Condensation

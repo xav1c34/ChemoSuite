@@ -397,20 +397,36 @@ def calculate_sec_indices(
     res = _nan_indices()
     v = np.asarray(vol_or_time, dtype=float)
     s = np.asarray(signal, dtype=float)
-    if len(v) < 5 or len(s) != len(v):
+    if v.ndim != 1 or s.ndim != 1 or len(v) != len(s):
+        raise ValueError("SEC coordinates and signal must be one-dimensional arrays of equal length.")
+    if len(v) < 5:
         return res
 
     finite = np.isfinite(v) & np.isfinite(s)
-    s_pos = np.where(finite, np.clip(np.nan_to_num(s, nan=0.0), 0.0, None), 0.0)
+    if int(np.sum(finite)) < 5:
+        return res
+    v_f, s_f = v[finite], s[finite]
+    order = np.argsort(v_f)
+    v_f, s_f = v_f[order], s_f[order]
+    delta = np.diff(v_f)
+    if np.any(delta <= 0):
+        raise ValueError("SEC coordinates must be unique.")
+    # Trapezoidal integration weights, including nonuniform coordinate spacing.
+    weights = np.empty_like(v_f)
+    weights[0], weights[-1] = delta[0] / 2.0, delta[-1] / 2.0
+    weights[1:-1] = (delta[:-1] + delta[1:]) / 2.0
+
+    s_raw_pos = np.clip(s_f, 0.0, None)
+    s_pos = s_raw_pos * weights
     tot_all = float(np.sum(s_pos))
     if tot_all <= 1e-12:
         return res
 
-    in_rng = calib.in_calibrated_range(v) & finite
+    in_rng = calib.in_calibrated_range(v_f)
     if calib.v_min is not None and calib.v_max is not None:
         lo, hi = min(calib.v_min, calib.v_max), max(calib.v_min, calib.v_max)
-        above = float(np.sum(s_pos[finite & (v < lo) & ~in_rng]))   # раньше тяжелейшего стандарта
-        below = float(np.sum(s_pos[finite & (v > hi) & ~in_rng]))   # позже легчайшего стандарта
+        above = float(np.sum(s_pos[(v_f < lo) & ~in_rng]))   # раньше тяжелейшего стандарта
+        below = float(np.sum(s_pos[(v_f > hi) & ~in_rng]))   # позже легчайшего стандарта
     else:
         above = below = 0.0
     s_in = s_pos[in_rng]
@@ -422,7 +438,7 @@ def calculate_sec_indices(
         return res
 
     # Массив молекулярных масс M(i) внутри калиброванного окна
-    mw_in = np.clip(np.asarray(calib.v_to_mw(v[in_rng]), dtype=float), 50.0, 1e7)
+    mw_in = np.clip(np.asarray(calib.v_to_mw(v_f[in_rng]), dtype=float), 50.0, 1e7)
 
     # Mn = sum(S) / sum(S / M); Mw = sum(S * M) / sum(S); Mz = sum(S * M^2) / sum(S * M)
     sum_s_over_m = float(np.sum(s_in / mw_in))
@@ -432,14 +448,14 @@ def calculate_sec_indices(
     mz = float(np.sum(s_in * mw_in ** 2)) / sum_s_m if sum_s_m > 0 else float("nan")
 
     # Mp = MW в точке глобального максимума сигнала (NaN, если максимум вне калиброванного окна)
-    max_idx = int(np.argmax(s_pos))
-    mp = float(np.clip(calib.v_to_mw(v[max_idx]), 50.0, 1e7)) if in_rng[max_idx] else float("nan")
+    max_idx = int(np.argmax(s_raw_pos))
+    mp = float(np.clip(calib.v_to_mw(v_f[max_idx]), 50.0, 1e7)) if in_rng[max_idx] else float("nan")
 
     pdi = mw / mn if (np.isfinite(mn) and mn > 0) else float("nan")
 
     # Доли фракций (в % от площади внутри калиброванного окна)
     lim_high, lim_mid, lim_low = mw_fraction_limits
-    m_cal_lo, m_cal_hi = _calibrated_mass_bounds(calib, v[in_rng], mw_in)
+    m_cal_lo, m_cal_hi = _calibrated_mass_bounds(calib, v_f[in_rng], mw_in)
     frac_defs = [
         (lim_high, np.inf),
         (lim_mid, lim_high),

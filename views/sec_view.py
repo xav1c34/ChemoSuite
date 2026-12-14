@@ -380,7 +380,7 @@ def render_sec_studio(T: dict, lang: str):
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
                 margin=dict(l=40, r=40, t=40, b=40)
             )
-            st_plotly(fig_chrom)
+            st_plotly(fig_chrom, filename=f"sec_chromatogram_{active_s_id}", lang=lang)
 
             # Таблица пиков
             st.markdown(f"##### {T[lang]['sec_peaks_hdr']}")
@@ -476,7 +476,7 @@ def render_sec_studio(T: dict, lang: str):
                 fig_mwd.update_yaxes(title_text="Differential Weight w(log M)" if lang == "en" else "Дифференциальная доля w(log M)", secondary_y=False)
                 fig_mwd.update_yaxes(title_text="Cumulative Fraction (%)" if lang == "en" else "Кумулятивная доля (%)", secondary_y=True, range=[0, 105])
                 fig_mwd.update_layout(template="plotly_white", height=470, margin=dict(l=40, r=40, t=30, b=40))
-                st_plotly(fig_mwd)
+                st_plotly(fig_mwd, filename=f"sec_mwd_{active_s_id}", lang=lang)
             else:
                 st.info("Недостаточно данных для расчета кривой ММР." if lang == "ru" else "Insufficient data to compute MWD curve.")
 
@@ -527,7 +527,7 @@ def render_sec_studio(T: dict, lang: str):
                     marker=dict(colors=[colors_all[i] for i in keep]),
                 )])
                 fig_donut_sec.update_layout(height=360, margin=dict(l=20, r=20, t=20, b=20))
-                st_plotly(fig_donut_sec)
+                st_plotly(fig_donut_sec, filename=f"sec_fractions_{active_s_id}", lang=lang)
 
             with col_diag2:
                 st.write("##### " + ("Сравнение фракций по образцам сессии" if lang == "ru" else "Fraction Comparison Across All Samples"))
@@ -539,7 +539,7 @@ def render_sec_studio(T: dict, lang: str):
                     fig_bar_frac.add_trace(go.Bar(name="LMW (<1 kDa)", x=df_sec_desc["Sample_ID"], y=df_sec_desc["SEC_Fraction_IV_pct"], marker_color="#2ecc71"))
                     fig_bar_frac.update_layout(barmode="stack", height=360, template="plotly_white", margin=dict(l=20, r=20, t=20, b=20),
                                                yaxis_title="Fraction Share (%)" if lang == "en" else "Доля фракции (%)")
-                    st_plotly(fig_bar_frac)
+                    st_plotly(fig_bar_frac, filename="sec_fractions_comparison", lang=lang)
 
         # ----------------------------------------------------------------------
         # ТАБ 4: Мультимодальная интеграция и экспорт

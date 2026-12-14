@@ -35,7 +35,7 @@
 
 ## 📖 About the Platform
 
-Studying complex, polydisperse natural systems requires the parallel application of orthogonal physicochemical methods. **ChemoSuite 3.0** brings together ultra-high-resolution mass spectrometry (**FT-ICR MS**), excitation-emission matrix spectrofluorometry (**EEM-PARAFAC**), electronic absorption spectrophotometry (**UV-Vis**), Fourier-transform infrared spectroscopy (**FTIR**), nuclear magnetic resonance spectroscopy (**13C/1H NMR**), thermal degradation analysis (**Py-GC-MS & TGA/DSC**), size-exclusion chromatography (**SEC / GPC**), and elemental microanalysis & stoichiometry (**CHNS-O**), coupled with multiblock data integration algorithms (**Low- & Mid-Level Data Fusion + PLS-DA, OPLS-DA, sPLS-DA, 2D-COS Heterospectral Correlation, Autonomous Directory Batch Screener, and 1-Click Ecological Passports**) in a single interactive web interface.
+Studying complex, polydisperse natural systems requires the parallel application of orthogonal physicochemical methods. **ChemoSuite 3.5** brings together ultra-high-resolution mass spectrometry (**FT-ICR MS**), excitation-emission matrix spectrofluorometry (**EEM-PARAFAC**), electronic absorption spectrophotometry (**UV-Vis**), Fourier-transform infrared spectroscopy (**FTIR**), nuclear magnetic resonance spectroscopy (**13C/1H NMR**), thermal degradation analysis (**Py-GC-MS & TGA/DSC**), size-exclusion chromatography (**SEC / GPC**), and elemental microanalysis & stoichiometry (**CHNS-O**), coupled with multiblock data integration algorithms (**Low- & Mid-Level Data Fusion + PLS-DA, OPLS-DA, sPLS-DA, GroupKFold CV, 2D-COS Heterospectral Correlation, Autonomous Directory Batch Screener, 1-Click Ecological Passports, and Vector/High-DPI Plot Exporter**) in a single interactive web interface.
 
 The platform explores whether natural aquatic organic matter can be distinguished from wood-processing waste, using BPPM sludge lignin in the Lake Baikal ecosystem as a case study. Independent experimental validation is required before using it for environmental monitoring.
 
@@ -302,6 +302,11 @@ To evaluate analytical accuracy on non-synthetic data, the platform routines wer
   * Formatted multi-sheet Excel passport exports (.xlsx) styled with openpyxl and language switching.
   * Project workspace manager (`.chemo` session archives) with complete state serialization and 1-click recovery.
   * Full stress testing suite with 63 unit/integration tests.
+* **`v3.5.0` (ChemoSuite 3.5 Pro / Publication Exporter, VK-20 & Grouped Validation Release)**:
+  * **Publication-Grade Pure-Python Plot Exporter:** direct vector SVG and high-DPI PNG export across all 11 modules without browser dependencies (`modules/plot_exporter.py`), configurable instrument color palettes, and inline per-chart export popovers.
+  * **FT-ICR MS VK-20 & 2D Density Analytics:** unified model VK-20 grid (`D1–D20`) across plots and descriptor tables, 2D Gaussian KDE density/contour heatmaps with peak hotspots, and Hertkorn (2006) CRAM metrics.
+  * **Validation & Data Hygiene:** replicate-grouped cross-validation (`GroupKFold`) for PLS-DA / OPLS-DA / sPLS-DA, normalized duplicate `Sample_ID` validation, `"Unassigned"` default labels (removing filename-based heuristic labeling), nonuniform trapezoidal SEC integration, idempotent EEM IFE handling (`raw_data`), and experimental `null`-safe mzTab-M export.
+  * **Comprehensive Verification:** integrated security hardening, scientific regression checks (`test_fix_*.py`), plot exporter tests, and Streamlit UI smoke tests.
 * **`v3.0.0` (ChemoSuite 3.0 / Octamodal Multi-Omics & Autonomous Batch Screening Release)**:
   * **Complete 8-modal analytical platform:** FT-ICR MS, EEM-PARAFAC, UV-Vis, FTIR, $^{13}\text{C}/^1\text{H}$ NMR, Py-GC-MS & TGA/DTG, SEC/GPC, and CHNS-O Elemental Microanalysis.
   * **Module 8 (CHNS-O Elemental Studio):** ash & moisture correction, stoichiometry ratios ($H/C, O/C, N/C, S/C$), Carbon Oxidation State ($NOSC$), higher heating value $Q_{\text{combustion}}$ (MJ/kg), bulk Aromaticity Index $AI_{\text{bulk}}$, and discrete Van Krevelen classification.
@@ -330,7 +335,7 @@ If you use **ChemoSuite** in your academic research or environmental monitoring 
   title        = {{ChemoSuite: Multimodal Chemometrics Platform for Natural Organic Matter and Lignin Analysis}},
   year         = {2026},
   publisher    = {GitHub},
-  version      = {v3.0.0},
+  version      = {v3.5.0},
   url          = {https://github.com/xav1c34/ChemoSuite},
   note         = {Web Application: https://nom-spectra.streamlit.app/}
 }

@@ -92,7 +92,9 @@ def test_export_mztab_m():
     assert "SMH\tSML_ID\tchemical_formula" in mztab_str
     assert "C15H18O7" in mztab_str
     assert "C20H24O10" in mztab_str
-    assert "2.45" in mztab_str
+    assert "2.45" not in mztab_str
+    assert "310.105" not in mztab_str
+    assert "C15H18O7\tc1cc(O)ccc1C(=O)O\tnull\tnull\tnull\tnull" in mztab_str
 
     # Test flexible signature with DataFrame first and sample_id
     mztab_str2 = export_mztab_m(df_features, sample_id="Spec_Sample_A")
