@@ -39,6 +39,16 @@ def test_fast_formula_assigner():
     assert all(abs(err) <= 2.0 for err in res["error_ppm"])
 
 
+def test_formula_assignment_isotope_check_is_independent_of_peak_order():
+    mass = 12 * 12.0 + 12 * fticr_core.EXACT_MASSES["H"] + 4 * fticr_core.EXACT_MASSES["O"] - fticr_core.H_ION_MASS
+    peaks = pd.DataFrame({"mass": [mass, mass + fticr_core.C13_DIFF, 300.0], "intensity": [1000., 130., 10.]})
+    bounds = {"C": (12, 12), "H": (12, 12), "O": (4, 4), "N": (0, 0), "S": (0, 0)}
+    expected = fticr_core.fast_formula_assigner(peaks, bounds=bounds, iso_check=True, iso_strict=True)
+    shuffled = fticr_core.fast_formula_assigner(peaks.iloc[::-1], bounds=bounds, iso_check=True, iso_strict=True)
+    assert not expected.empty
+    pd.testing.assert_frame_equal(expected, shuffled)
+
+
 def test_calculate_descriptors():
     """Тест расчета химических индексов (H/C, O/C, DBE, AI, NOSC)."""
     df = pd.DataFrame({
@@ -440,38 +450,59 @@ def test_vk20_grid_classes_and_weighted_batch():
 
 
 def test_classical_vk20_chemotyping():
-    """Тест классической 7-классовой схемы хемотипирования VK-20 (как на фото)."""
-    from modules.fticr_core import CLASSICAL_VK20_REGIONS, classify_classical_vk20, calculate_descriptors, get_biomolecular_distribution
-
-    assert len(CLASSICAL_VK20_REGIONS) == 7
-    for k in ["Lipids", "Peptides", "Terpenoids", "Lignins", "Condensed_Tannins", "Hydrolysable_Tannins", "Carbohydrates"]:
-        assert k in CLASSICAL_VK20_REGIONS
-
-    # Проверка отнесения точек к 7 классам (русский язык)
-    assert classify_classical_vk20(pd.Series({"O/C": 0.1, "H/C": 2.0}), lang="ru") == "Липиды"
-    assert classify_classical_vk20(pd.Series({"O/C": 0.35, "H/C": 2.0}), lang="ru") == "Пептиды"
-    assert classify_classical_vk20(pd.Series({"O/C": 0.2, "H/C": 1.6}), lang="ru") == "Терпеноиды"
-    assert classify_classical_vk20(pd.Series({"O/C": 0.2, "H/C": 1.2}), lang="ru") == "Лигнины"
-    assert classify_classical_vk20(pd.Series({"O/C": 0.2, "H/C": 0.6}), lang="ru") == "Конденсированные таннины"
-    assert classify_classical_vk20(pd.Series({"O/C": 0.7, "H/C": 0.8}), lang="ru") == "Гидролизуемые таннины"
-    assert classify_classical_vk20(pd.Series({"O/C": 0.7, "H/C": 1.8}), lang="ru") == "Углеводы"
-
-    # Проверка на датафрейме
-    df = pd.DataFrame({
-        "C": [10, 10, 10, 10, 10, 10, 10],
-        "H": [20, 20, 16, 12, 6, 8, 18],
-        "O": [1, 3, 2, 2, 2, 7, 7],
-        "N": [0, 0, 0, 0, 0, 0, 0],
-        "S": [0, 0, 0, 0, 0, 0, 0],
-        "intensity": [100.0] * 7,
+    # One formula at the center of each D cell, ordered bottom to top by column.
+    formulas = pd.DataFrame({
+        "C": [40] * 20,
+        "O": np.repeat([5, 15, 25, 35], 5),
+        "H": [16, 32, 48, 64, 80] * 4,
+        "N": 0, "S": 0,
     })
-    desc_df = calculate_descriptors(df, lang="ru")
-    assert "Class_Classical_VK20" in desc_df.columns
-    dist = get_biomolecular_distribution(desc_df, lang="ru", scheme="classical_vk20")
-    assert "Липиды" in dist
-    assert "Пептиды" in dist
-    assert "Терпеноиды" in dist
-    assert "Лигнины" in dist
-    assert "Конденсированные таннины" in dist
-    assert "Гидролизуемые таннины" in dist
-    assert "Углеводы" in dist
+    classes = {
+        "CT": ("Конденсированные таннины", "Condensed Tannins"),
+        "PI": ("Фенилизопропаноиды", "Phenylisopropanoids"),
+        "TE": ("Терпеноиды", "Terpenoids"),
+        "LP": ("Липиды", "Lipids"),
+        "PR": ("Белки", "Proteins"),
+        "HT": ("Гидролизуемые таннины", "Hydrolysable Tannins"),
+        "CH": ("Углеводы", "Carbohydrates"),
+    }
+    expected = "CT CT PI TE LP CT CT PI TE PR HT HT HT CH CH HT HT HT CH CH".split()
+    assert [fticr_core.VK20_PHOTO_CELL_CLASSES[i]["code"] for i in range(1, 21)] == expected
+    for language_index, lang in enumerate(("ru", "en")):
+        result = fticr_core.calculate_descriptors(formulas, lang, classification_method="classical_vk20")
+        labels = [classes[code][language_index] for code in expected]
+        assert result["VK20_Cell"].tolist() == [f"D{i}" for i in range(1, 21)]
+        assert result["Class_Classical_VK20"].tolist() == labels
+        assert result["Compound_Class"].tolist() == labels
+
+        # A previously saved class column must not override the ratios or language.
+        result["Class_Classical_VK20"] = "Lignins"
+        dist = fticr_core.get_biomolecular_distribution(result, lang, "classical_vk20")
+        assert dist == {label: labels.count(label) * 5.0 for label in set(labels)}
+
+
+@pytest.mark.parametrize(("oc", "hc", "cell", "label"), [
+    (0.0, 0.2, "D1", "Condensed Tannins"),
+    (0.25, 0.6, "D7", "Condensed Tannins"),
+    (0.25, 1.0, "D8", "Phenylisopropanoids"),
+    (0.25, 1.8, "D10", "Proteins"),
+    (0.5, 1.0, "D13", "Hydrolysable Tannins"),
+    (0.5, 1.4, "D14", "Carbohydrates"),
+    (0.75, 0.2, "D16", "Hydrolysable Tannins"),
+    (1.0, 2.2, "D20", "Carbohydrates"),
+    (-0.001, 1.0, None, "Other / Unclassified"),
+    (1.001, 1.0, None, "Other / Unclassified"),
+    (0.1, 0.199, None, "Other / Unclassified"),
+    (0.1, 2.201, None, "Other / Unclassified"),
+    (np.nan, 1.0, None, "Undefined"),
+    (0.5, np.nan, None, "Undefined"),
+])
+def test_classical_vk20_edges(oc, hc, cell, label):
+    df = pd.DataFrame({"O/C": [oc], "H/C": [hc]}, index=[42])
+    result = fticr_core.classical_vk20_assignments(df, "en")
+    if cell is None:
+        assert pd.isna(result.loc[42, "VK20_Cell"])
+    else:
+        assert result.loc[42, "VK20_Cell"] == cell
+    assert result.loc[42, "Class_Classical_VK20"] == label
+    assert fticr_core.classify_classical_vk20(df.loc[42], "en") == label

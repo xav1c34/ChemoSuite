@@ -96,6 +96,20 @@ def test_calculate_sec_indices_and_fractions():
     assert abs(indices["SEC_Excluded_Area_pct"] - indices["SEC_Below_Cal_Range_pct"] - indices["SEC_Above_Cal_Range_pct"]) < 0.05
 
 
+def test_sec_nonuniform_coordinates_match_trapezoidal_integral():
+    volumes = np.array([5.9, 6.0, 6.5, 7.5, 9.0, 10.2])
+    signal = np.array([0.0, 1.0, 2.0, 3.0, 1.0, 0.0])
+    calibration = sec_core.SECCalibration()
+    mass = np.clip(calibration.v_to_mw(volumes), 50.0, 1e7)
+    expected = np.trapezoid(signal * mass, volumes) / np.trapezoid(signal, volumes)
+    result = sec_core.calculate_sec_indices(volumes, signal, calibration)
+    assert result["SEC_Mw"] == pytest.approx(expected, abs=0.1)
+    reverse = sec_core.calculate_sec_indices(volumes[::-1], signal[::-1], calibration)
+    np.testing.assert_equal(reverse, result)
+    with pytest.raises(ValueError, match="unique"):
+        sec_core.calculate_sec_indices(np.array([5.9, 6.2, 6.2, 7.5, 9.0]), np.ones(5), calibration)
+
+
 def test_synthetic_sec_dataset_and_class_distinction():
     """Проверка генерации синтетического бенчмарка и геохимического разделения классов."""
     samples, df_matrix = sec_core.generate_synthetic_sec_dataset(n_samples_per_class=6, random_state=42)

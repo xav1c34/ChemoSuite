@@ -199,7 +199,7 @@ def render_irms_studio(T: dict, lang: str):
                     font=dict(size=9, color=em_info["color"]),
                 )
             fig_cn.update_layout(margin=dict(l=20, r=20, t=30, b=20), height=420)
-            st_plotly(fig_cn)
+            st_plotly(fig_cn, filename="irms_d13c_vs_d15n", lang=lang)
 
         with c_plot2:
             st.write("#### " + ("Диаграмма δ¹³C vs δ³⁴S (Трассировка сульфатного шлам-лигнина)" if lang == "ru" else "δ¹³C vs δ³⁴S (Kraft Lignin Tracing)"))
@@ -219,7 +219,7 @@ def render_irms_studio(T: dict, lang: str):
                 # Benchmark line for heavy Kraft sulfur (> 4.5 ‰)
                 fig_cs.add_hline(y=4.5, line_dash="dash", line_color="#e11d48", annotation_text="Порог шлам-лигнина БЦБК (δ³⁴S > +4.5‰)")
                 fig_cs.update_layout(margin=dict(l=20, r=20, t=30, b=20), height=420)
-                st_plotly(fig_cs)
+                st_plotly(fig_cs, filename="irms_d13c_vs_d34s", lang=lang)
             else:
                 st.info("В выборке отсутствуют измерения δ³⁴S.")
 

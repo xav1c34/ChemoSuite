@@ -634,14 +634,7 @@ def batch_screen_files(
         if s_id in file_labels:
             row_data["Class_Target"] = file_labels[s_id]
         else:
-            # Автоматическая метка класса по ключевым словам
-            s_low = s_id.lower()
-            if any(k in s_low for k in ["lignin", "sludge", "impact", "waste", "шлам"]):
-                row_data["Class_Target"] = "Sludge_Lignin"
-            elif any(k in s_low for k in ["baikal", "control", "background", "pristine", "фон"]):
-                row_data["Class_Target"] = "Baikal_Background"
-            else:
-                row_data["Class_Target"] = "Unassigned"
+            row_data["Class_Target"] = "Unassigned"
 
         row_data.update(d_dict)
         fused_rows.append(row_data)

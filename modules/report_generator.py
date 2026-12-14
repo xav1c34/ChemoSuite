@@ -283,7 +283,7 @@ def build_data_driven_summary(
         cv_txt = f", {cv_scheme}" if cv_scheme else ""
         q2 = validation["q2"]
         r2y, _ = _first_metric(model_results, ("R2Y",))
-        acc_cv, acc_cv_key = _first_metric(model_results, ("Balanced_Accuracy_CV", "Accuracy_CV"))
+        acc_cv, acc_cv_key = _first_metric(model_results, ("Balanced_Accuracy_CV", "CV_Balanced_Accuracy", "Accuracy_CV", "CV_Accuracy"))
         acc_tr, acc_tr_key = _first_metric(model_results, ("Balanced_Accuracy", "Accuracy"))
         if acc_cv_key is not None:
             acc_name = ("balanced accuracy (CV)" if acc_cv_key == "Balanced_Accuracy_CV" else "accuracy (CV)") if is_en else \
@@ -489,14 +489,14 @@ def generate_excel_passport(
         r2x_o = model_results.get("R2X_ortho", None)
         r2y = model_results.get("R2Y")
         q2 = model_results.get("Q2")
-        acc_cv, acc_cv_key = _first_metric(model_results, ("Balanced_Accuracy_CV", "Accuracy_CV"))
+        acc_cv, acc_cv_key = _first_metric(model_results, ("Balanced_Accuracy_CV", "CV_Balanced_Accuracy", "Accuracy_CV", "CV_Accuracy"))
         acc_tr, acc_tr_key = _first_metric(model_results, ("Balanced_Accuracy", "Accuracy"))
         p_perm = _resolve_permutation_p(model_results, permutation_results)
         validation = assess_model_validation(model_results, permutation_results, lang=lang)
 
         q2_lbl = (f"Q² (Predictive Ability, CV{': ' + str(cv_scheme) if cv_scheme else ''}):" if is_en
                   else f"Q² (Прогностическая способность, CV{': ' + str(cv_scheme) if cv_scheme else ''}):")
-        if acc_cv_key == "Accuracy_CV":
+        if acc_cv_key in ("Accuracy_CV", "CV_Accuracy"):
             acc_cv_lbl = "Accuracy (CV):" if is_en else "Точность (CV):"
         else:
             acc_cv_lbl = "Balanced Accuracy (CV):" if is_en else "Сбалансированная точность (CV):"
@@ -833,11 +833,11 @@ def generate_ecological_passport_html(
     if model_results:
         m_type = html.escape(str(model_results.get("model_type", "PLS-DA")))
         cv_scheme = model_results.get("CV_Scheme")
-        acc_cv, acc_cv_key = _first_metric(model_results, ("Balanced_Accuracy_CV", "Accuracy_CV"))
+        acc_cv, acc_cv_key = _first_metric(model_results, ("Balanced_Accuracy_CV", "CV_Balanced_Accuracy", "Accuracy_CV", "CV_Accuracy"))
         acc_tr, acc_tr_key = _first_metric(model_results, ("Balanced_Accuracy", "Accuracy"))
         if acc_cv_key is not None:
             acc = acc_cv
-            acc_label = "Balanced Accuracy (CV)" if acc_cv_key == "Balanced_Accuracy_CV" else "Accuracy (CV)"
+            acc_label = "Balanced Accuracy (CV)" if acc_cv_key in ("Balanced_Accuracy_CV", "CV_Balanced_Accuracy") else "Accuracy (CV)"
         else:
             acc = acc_tr
             acc_label = "Balanced Accuracy (train)" if acc_tr_key != "Accuracy" else "Accuracy (train)"

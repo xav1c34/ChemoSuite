@@ -4,6 +4,7 @@ test_cross_correlation.py — Unit tests for cross-modal correlation and 2D hete
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.stats import false_discovery_control, pearsonr
 
 from modules.cross_correlation import (
     compute_heterospectral_2d_correlation,
@@ -25,6 +26,27 @@ def test_heterospectral_2d_correlation():
     assert np.all(phi >= -1.0) and np.all(phi <= 1.0)
     # Корреляция между первой полосой A и второй B должна быть высокой
     assert phi[0, 1] > 0.8
+
+
+def test_heterospectral_correlation_matches_pearson_and_handles_constants():
+    a = np.array([[1., 2.], [2., 2.], [3., 2.], [4., 2.], [5., 2.]])
+    b = np.array([[1.], [4.], [2.], [5.], [3.]])
+    actual = compute_heterospectral_2d_correlation(a, b)
+    assert actual[0, 0] == pytest.approx(pearsonr(a[:, 0], b[:, 0]).statistic)
+    assert np.isnan(actual[1, 0])
+    assert compute_heterospectral_2d_correlation(a, b, scale=False)[0, 0] == pytest.approx(np.cov(a[:, 0], b[:, 0])[0, 1])
+
+
+def test_correlation_counts_and_multiple_testing():
+    df = pd.DataFrame({"VK_1": [1., 2., 3., 4., 5., 6.], "FTIR_a": [1., 2., 3., 5., 4., 6.],
+                       "FTIR_b": [4., 1., 5., 2., 6., np.nan]})
+    result = compute_multiblock_cross_correlation(df)
+    assert result["sample_counts"].loc["VK_1", "FTIR_b"] == 5
+    iu = np.triu_indices(len(df.columns), k=1)
+    pvals = result["p_values"].to_numpy()[iu]
+    expected_q = false_discovery_control(pvals, method="bh")
+    actual_q = result["q_values"].to_numpy()[iu]
+    np.testing.assert_allclose(actual_q, expected_q)
 
 
 def test_multiblock_cross_correlation():

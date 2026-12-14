@@ -134,6 +134,16 @@ def test_link_uv_vis_to_eem():
     assert eem_sample.a254 is not None
     assert eem_sample.doc == 4.0
     assert logs[0]["IFE_Applied"] is True
+    corrected = eem_sample.data.copy()
+    eem_core.link_uv_vis_to_eem([eem_sample], [uv_sample], apply_ife=True)
+    np.testing.assert_allclose(eem_sample.data, corrected)
+    np.testing.assert_array_equal(eem_sample.raw_data, np.ones((2, 2)))
+
+
+def test_link_uv_does_not_match_other_sample_with_same_prefix():
+    eem = eem_core.EEMSample(sample_id="Baikal_01", ex=np.array([250.]), em=np.array([350.]), data=np.ones((1, 1)))
+    uv = eem_core.UVVisSample(sample_id="Baikal_02_uv", wl=np.array([200., 400.]), absorbance=np.array([0.2, 0.1]))
+    assert eem_core.link_uv_vis_to_eem([eem], [uv]) == []
 
 
 def test_corcondia_and_split_half_analysis():

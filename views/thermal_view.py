@@ -308,7 +308,7 @@ Decomposition is separated into 4 kinetic temperature zones:
                     height=440,
                     margin=dict(l=40, r=20, t=30, b=40),
                 )
-                st_plotly(fig_tic)
+                st_plotly(fig_tic, filename=f"pygcms_tic_{active_s_id}", lang=lang)
 
                 col_p1, col_p2 = st.columns(2)
                 with col_p1:
@@ -332,7 +332,7 @@ Decomposition is separated into 4 kinetic temperature zones:
                         ])
                     )])
                     fig_pie.update_layout(height=360, margin=dict(l=20, r=20, t=20, b=20))
-                    st_plotly(fig_pie)
+                    st_plotly(fig_pie, filename=f"pygcms_classes_{active_s_id}", lang=lang)
 
                 with col_p2:
                     st.write(f"**{T[lang]['thermal_monomers_bar_title']}**")
@@ -368,7 +368,7 @@ Decomposition is separated into 4 kinetic temperature zones:
                             height=360,
                             margin=dict(l=20, r=20, t=20, b=20)
                         )
-                        st_plotly(fig_bar)
+                        st_plotly(fig_bar, filename=f"pygcms_top_monomers_{active_s_id}", lang=lang)
 
                 with st.expander(f"📋 {T[lang]['thermal_peaks_hdr']} ({len(py_data.peaks)} пиков)", expanded=False):
                     if py_data.peaks:
@@ -472,7 +472,7 @@ Decomposition is separated into 4 kinetic temperature zones:
                 fig_tga.update_yaxes(title_text="TGA Mass Loss (%)" if lang == "en" else "Масса образца TGA (%)", secondary_y=False)
                 fig_tga.update_yaxes(title_text="DTG (-dm/dT, %/°C)" if lang == "en" else "Скорость деструкции DTG (-dm/dT, %/°C)", secondary_y=True)
                 fig_tga.update_layout(template="plotly_white", height=450, margin=dict(l=40, r=40, t=30, b=40))
-                st_plotly(fig_tga)
+                st_plotly(fig_tga, filename=f"tga_dtg_{active_s_id}", lang=lang)
 
                 # Метрики зон деструкции
                 st.markdown("##### " + ("Кинетические зоны термодеструкции" if lang == "ru" else "Thermal Decomposition Kinetic Zones"))
@@ -580,7 +580,7 @@ Decomposition is separated into 4 kinetic temperature zones:
                         height=420,
                         margin=dict(l=40, r=40, t=30, b=30)
                     )
-                    st_plotly(fig_radar)
+                    st_plotly(fig_radar, filename=f"thermal_radar_{active_s_id}", lang=lang)
 
         # ----------------------------------------------------------------------
         # ТАБ 4: Мультимодальная интеграция и экспорт

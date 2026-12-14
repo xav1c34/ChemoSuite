@@ -11,7 +11,7 @@ from scipy.stats import f
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA
 from sklearn.metrics import confusion_matrix
-from sklearn.model_selection import KFold, LeaveOneOut
+from sklearn.model_selection import GroupKFold, KFold, LeaveOneOut
 from sklearn.preprocessing import StandardScaler
 
 
@@ -285,6 +285,12 @@ def merge_feature_blocks(
                 f"В таблице отсутствует колонка '{on_col}' (найдены колонки: {cols_preview}). "
                 f"Для Модуля 3 требуются таблицы дескрипторов образцов (Sample_ID, признаки), а не сырые спектры."
             )
+        ids = d[on_col]
+        if ids.isna().any() or ids.astype(str).str.strip().eq("").any():
+            raise ValueError(f"'{on_col}' must contain non-empty sample identifiers.")
+        normalized = ids.astype(str).str.strip().str.lower().str.replace(r"\.(csv|tsv|txt|dat)$", "", regex=True)
+        if normalized.duplicated().any():
+            raise ValueError(f"Duplicate sample identifiers in '{on_col}' after normalization.")
     if len(dfs) == 1:
         return dfs[0].copy()
 
@@ -372,7 +378,8 @@ def prepare_fused_features(
     strategy: str = "low_level",
     block_scaling: bool = True,
     n_mid_components: int = 3,
-) -> Tuple[np.ndarray, List[str], Dict[str, str]]:
+    test_df: Optional[pd.DataFrame] = None,
+) -> Union[Tuple[np.ndarray, List[str], Dict[str, str]], Tuple[np.ndarray, np.ndarray]]:
     """
     Подготовка и слияние матриц признаков по стратегиям Low-Level или Mid-Level.
 
@@ -383,10 +390,13 @@ def prepare_fused_features(
     небольшие блоки передаются как есть (автошкалированные). Ни один блок не отбрасывается.
 
     Предобработка параметризуется только обучающими данными — см. FusionPreprocessor, который
-    используется внутри фолдов кросс-валидации.
+    используется внутри фолдов кросс-валидации. При передаче `test_df` возвращает
+    `(X_train_fused, X_test_fused)`.
     """
     prep = FusionPreprocessor(strategy=strategy, block_scaling=block_scaling, n_mid_components=n_mid_components)
     X_fused = prep.fit_transform(X_df)
+    if test_df is not None:
+        return X_fused, prep.transform(test_df)
     return X_fused, list(prep.feature_names_out_), dict(prep.block_map_)
 
 
@@ -490,8 +500,28 @@ class FusionPreprocessor:
         return self.fit(X_df).transform(X_df)
 
 
-def _cv_splits(n_samples: int) -> Tuple[List[Tuple[np.ndarray, np.ndarray]], str]:
-    """Схема CV, общая для всех моделей: LOO при N <= 30, иначе 5-fold (shuffle, seed 42)."""
+def _cv_splits(
+    n_samples: int,
+    y: Optional[Union[np.ndarray, pd.Series, List]] = None,
+    groups: Optional[Union[np.ndarray, pd.Series, List]] = None,
+) -> Tuple[List[Tuple[np.ndarray, np.ndarray]], str]:
+    """Схема CV, общая для всех моделей: GroupKFold (при groups), LOO при N <= 30, иначе 5-fold (shuffle, seed 42)."""
+    if groups is not None:
+        groups_arr = np.asarray(groups)
+        if groups_arr.ndim != 1 or len(groups_arr) != n_samples or pd.isna(groups_arr).any():
+            raise ValueError("Groups must contain one non-missing identifier per sample.")
+        if any(not str(group).strip() for group in groups_arr):
+            raise ValueError("Group identifiers cannot be empty.")
+        n_groups = len(np.unique(groups_arr))
+        if n_groups < 2:
+            raise ValueError("Group cross-validation requires at least two distinct groups.")
+        y_arr = np.zeros(n_samples) if y is None else np.asarray(y)
+        splits = list(GroupKFold(n_splits=min(5, n_groups)).split(np.zeros(n_samples), y_arr, groups_arr))
+        if y is not None:
+            classes = np.unique(y_arr)
+            if any(len(np.unique(y_arr[train])) != len(classes) for train, _ in splits):
+                raise ValueError("Every grouped training fold must contain all classes.")
+        return splits, f"group-{min(5, n_groups)}-fold"
     if n_samples <= 30:
         return list(LeaveOneOut().split(np.zeros(n_samples))), "LOO"
     return list(KFold(n_splits=5, shuffle=True, random_state=42).split(np.zeros(n_samples))), "5-fold"
@@ -658,6 +688,7 @@ def train_plsda_model(
     block_scaling: bool = True,
     n_mid_components: int = 3,
     max_components: int = MAX_PLS_COMPONENTS,
+    groups: Optional[Union[np.ndarray, pd.Series, List]] = None,
 ) -> Dict:
     """
     Обучение и валидация PLS-DA модели (бинарная и мультиклассовая классификация).
@@ -702,13 +733,14 @@ def train_plsda_model(
     ss_res_y = float(np.sum((Y_mat - Y_fit) ** 2))
     r2y = float((1.0 - (ss_res_y / ss_tot_y)) * 100.0) if ss_tot_y > 0 else float("nan")
 
-    # Кросс-валидация для Q2 (LOO / 5-Fold) с предобработкой внутри фолдов
-    splits, cv_scheme = _cv_splits(n_samples)
+    # Кросс-валидация для Q2 (LOO / 5-Fold / GroupKFold) с предобработкой внутри фолдов
+    splits, cv_scheme = _cv_splits(n_samples, y_arr, groups)
     fold_mats = _fold_matrices(X_df, splits, fusion_strategy, block_scaling, n_mid_components)
     y_cv_pred = _plsda_cv_predictions(fold_mats, Y_mat, max_comp)
     q2 = _q2_from_predictions(Y_mat, y_cv_pred)
+    cv_class_pred = _class_predictions(y_cv_pred, unique_classes, is_multiclass)
     m_cv = _classification_metrics(
-        y_eval_true, _class_predictions(y_cv_pred, unique_classes, is_multiclass), unique_classes, is_multiclass
+        y_eval_true, cv_class_pred, unique_classes, is_multiclass
     )
 
     # Расчет VIP и привязка к блокам
@@ -763,6 +795,12 @@ def train_plsda_model(
         "Balanced_Accuracy_CV": m_cv["bal_acc"],
         "Confusion_Matrix_CV": m_cv["cm"],
         "CV_Scheme": cv_scheme,
+        "CV_Test_Indices": [te.tolist() for _, te in splits],
+        "CV_Accuracy": m_cv["acc"],
+        "CV_Balanced_Accuracy": m_cv["bal_acc"],
+        "CV_Confusion_Matrix": m_cv["cm"],
+        "CV_Class_Predictions": cv_class_pred,
+        "y_cv_pred": y_cv_pred,
         "VIP_df": vip_df,
         "vip_df": vip_df,
         "Block_Contributions": block_contribs,
@@ -849,6 +887,7 @@ def train_oplsda_model(
     fusion_strategy: str = "low_level",
     block_scaling: bool = True,
     n_mid_components: int = 3,
+    groups: Optional[Union[np.ndarray, pd.Series, List]] = None,
 ) -> Dict:
     """
     Обучение OPLS-DA модели (Ортогональный PLS-DA) и расчет S-plot (ковариация vs корреляция).
@@ -907,14 +946,15 @@ def train_oplsda_model(
     r2y = float((1.0 - ss_res_y / ss_tot_y) * 100.0) if ss_tot_y > 0 else float("nan")
 
     # Cross-validation для Q2: та же OPLS-модель (1 + n_ortho), предобработка внутри фолда
-    splits, cv_scheme = _cv_splits(n_samples)
+    splits, cv_scheme = _cv_splits(n_samples, y_raw, groups)
     fold_mats = _fold_matrices(X_df, splits, fusion_strategy, block_scaling, n_mid_components)
     y_cv = np.zeros(n_samples)
     for tr, te, X_tr, X_te in fold_mats:
         m_fold = _fit_opls_core(X_tr, y[tr], n_ortho)
         y_cv[te] = _predict_opls_core(m_fold, X_te)
     q2 = _q2_from_predictions(y, y_cv)
-    m_cv = _classification_metrics(y_true_int, (y_cv >= 0.5).astype(int), unique_classes, False)
+    cv_class_pred = (y_cv >= 0.5).astype(int)
+    m_cv = _classification_metrics(y_true_int, cv_class_pred, unique_classes, False)
 
     # Расчет S-plot: ковариация p[1] vs корреляция p(corr)[1]
     Xc = X_scaled - X_scaled.mean(axis=0)
@@ -978,6 +1018,11 @@ def train_oplsda_model(
         "Balanced_Accuracy_CV": m_cv["bal_acc"],
         "Confusion_Matrix_CV": m_cv["cm"],
         "CV_Scheme": cv_scheme,
+        "CV_Test_Indices": [te.tolist() for _, te in splits],
+        "CV_Accuracy": m_cv["acc"],
+        "CV_Balanced_Accuracy": m_cv["bal_acc"],
+        "CV_Confusion_Matrix": m_cv["cm"],
+        "CV_Class_Predictions": cv_class_pred,
         "S_Plot_df": s_plot_df,
         "s_plot_df": s_plot_df,
         "VIP_df": s_plot_df[["Descriptor", "VIP", "Block"]],
@@ -1084,6 +1129,7 @@ def train_splsda_model(
     block_scaling: bool = True,
     n_mid_components: int = 3,
     max_components: int = MAX_PLS_COMPONENTS,
+    groups: Optional[Union[np.ndarray, pd.Series, List]] = None,
 ) -> Dict:
     """
     Разреженный дискриминантный анализ (Sparse PLS-DA / sPLS-DA).
@@ -1154,7 +1200,7 @@ def train_splsda_model(
     r2y = float((1.0 - (ss_res_y / ss_tot_y)) * 100.0) if ss_tot_y > 0 else float("nan")
 
     # Кросс-валидация Q2 (предобработка и sPLS переобучаются в каждом фолде)
-    splits, cv_scheme = _cv_splits(n_samples)
+    splits, cv_scheme = _cv_splits(n_samples, y_arr, groups)
     fold_mats = _fold_matrices(X_df, splits, fusion_strategy, block_scaling, n_mid_components)
     y_cv_pred = np.zeros_like(Y_mat)
     for train_idx, test_idx, X_tr, X_te in fold_mats:
@@ -1165,8 +1211,9 @@ def train_splsda_model(
         _, _, _, _, b_cv = _fit_spls_core(X_tr - x_tr_m, Y_mat[train_idx] - y_tr_m, n_c_fold, k_fold)
         y_cv_pred[test_idx] = y_tr_m + (X_te - x_tr_m) @ b_cv
     q2 = _q2_from_predictions(Y_mat, y_cv_pred)
+    cv_class_pred = _class_predictions(y_cv_pred, unique_classes, is_multiclass)
     m_cv = _classification_metrics(
-        y_eval_true, _class_predictions(y_cv_pred, unique_classes, is_multiclass), unique_classes, is_multiclass
+        y_eval_true, cv_class_pred, unique_classes, is_multiclass
     )
 
     # Отобранные разреженные признаки
@@ -1241,6 +1288,11 @@ def train_splsda_model(
         "Balanced_Accuracy_CV": m_cv["bal_acc"],
         "Confusion_Matrix_CV": m_cv["cm"],
         "CV_Scheme": cv_scheme,
+        "CV_Test_Indices": [te.tolist() for _, te in splits],
+        "CV_Accuracy": m_cv["acc"],
+        "CV_Balanced_Accuracy": m_cv["bal_acc"],
+        "CV_Confusion_Matrix": m_cv["cm"],
+        "CV_Class_Predictions": cv_class_pred,
         "VIP_df": vip_sorted,
         "vip_df": vip_sorted,
         "Sparse_Loadings_df": sparse_df,
@@ -1266,6 +1318,7 @@ def run_permutation_test(
     n_mid_components: int = 3,
     random_state: int = 42,
     max_components: int = MAX_PLS_COMPONENTS,
+    groups: Optional[Union[np.ndarray, pd.Series, List]] = None,
 ) -> Dict:
     """
     Пермутационный тест PLS-DA модели для подтверждения статистической значимости Q2.
@@ -1286,7 +1339,7 @@ def run_permutation_test(
     n_samples = X_df.shape[0]
     Y_mat, unique_classes, is_multiclass, _ = _encode_targets(y_arr)
 
-    splits, cv_scheme = _cv_splits(n_samples)
+    splits, cv_scheme = _cv_splits(n_samples, y_arr, groups)
     fold_mats = _fold_matrices(X_df, splits, fusion_strategy, block_scaling, n_mid_components)
     n_features_full = FusionPreprocessor(
         strategy=fusion_strategy, block_scaling=block_scaling, n_mid_components=n_mid_components

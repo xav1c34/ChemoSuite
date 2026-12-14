@@ -2,6 +2,7 @@
 fticr_core.py — Вычислительное ядро масс-спектрометрии сверхвысокого разрешения (FT-ICR MS).
 Методология кафедры аналитической химии и лаборатории природных гуминовых систем химфака МГУ.
 """
+from bisect import bisect_right
 import inspect
 import io
 import os
@@ -140,116 +141,43 @@ VAN_KREVELEN_REGIONS = {
 
 
 # ==============================================================================
-# ==============================================================================
-# КЛАССИЧЕСКОЕ ХЕМОТИПИРОВАНИЕ ПО СЕТКЕ 20 ЯЧЕЕК ВАН-КРЕВЕЛЕНА (VK-20)
-# (Литературный эталон И.В. Перминовой / фото-схема):
-# 7 макро-хемотипов, сгруппированных по 20 ячейкам (4 колонки O/C x 5 строк H/C):
-# Липиды, Пептиды, Терпеноиды, Лигнины, Конденсированные таннины,
-# Гидролизуемые таннины, Углеводы.
-# ==============================================================================
+# Модельная диаграмма VK-20. Ячейки D1–D20 нумеруются снизу вверх по столбцам.
+VK20_OC_EDGES = (0.0, 0.25, 0.50, 0.75, 1.0)
+VK20_HC_EDGES = (0.2, 0.6, 1.0, 1.4, 1.8, 2.2)
+
 CLASSICAL_VK20_REGIONS = {
-    "Lipids": {
-        "ru": "Липиды",
-        "en": "Lipids",
-        "cells": [5],
-        "oc_range": (0.0, 0.25),
-        "hc_range": (1.8, 2.2),
-        "polygon": [(0.0, 1.8), (0.25, 1.8), (0.25, 2.2), (0.0, 2.2)],
-        "color": "rgba(79, 195, 247, 0.22)",
-        "border": "#0288D1",
-        "badge_color": "#0288D1",
+    "Condensed_Tannins": {
+        "code": "CT", "ru": "Конденсированные таннины", "en": "Condensed Tannins",
+        "cells": (1, 2, 6, 7), "color": "#818CF8",
     },
-    "Peptides": {
-        "ru": "Пептиды",
-        "en": "Peptides",
-        "cells": [10],
-        "oc_range": (0.25, 0.50),
-        "hc_range": (1.8, 2.2),
-        "polygon": [(0.25, 1.8), (0.50, 1.8), (0.50, 2.2), (0.25, 2.2)],
-        "color": "rgba(255, 241, 118, 0.28)",
-        "border": "#FBC02D",
-        "badge_color": "#D4AC0D",
+    "Phenylisopropanoids": {
+        "code": "PI", "ru": "Фенилизопропаноиды", "en": "Phenylisopropanoids",
+        "cells": (3, 8), "color": "#F06CDC",
     },
     "Terpenoids": {
-        "ru": "Терпеноиды",
-        "en": "Terpenoids",
-        "cells": [4, 9],
-        "oc_range": (0.0, 0.50),
-        "hc_range": (1.4, 1.8),
-        "polygon": [(0.0, 1.4), (0.50, 1.4), (0.50, 1.8), (0.0, 1.8)],
-        "color": "rgba(129, 199, 132, 0.22)",
-        "border": "#388E3C",
-        "badge_color": "#2E7D32",
+        "code": "TE", "ru": "Терпеноиды", "en": "Terpenoids",
+        "cells": (4, 9), "color": "#A3D85A",
     },
-    "Lignins": {
-        "ru": "Лигнины",
-        "en": "Lignins",
-        "cells": [3, 8],
-        "oc_range": (0.0, 0.50),
-        "hc_range": (1.0, 1.4),
-        "polygon": [(0.0, 1.0), (0.50, 1.0), (0.50, 1.4), (0.0, 1.4)],
-        "color": "rgba(186, 104, 200, 0.22)",
-        "border": "#8E24AA",
-        "badge_color": "#7B1FA2",
+    "Lipids": {
+        "code": "LP", "ru": "Липиды", "en": "Lipids",
+        "cells": (5,), "color": "#37D6DA",
     },
-    "Condensed_Tannins": {
-        "ru": "Конденсированные таннины",
-        "en": "Condensed Tannins",
-        "cells": [1, 2, 6, 7],
-        "oc_range": (0.0, 0.50),
-        "hc_range": (0.2, 1.0),
-        "polygon": [(0.0, 0.2), (0.50, 0.2), (0.50, 1.0), (0.0, 1.0)],
-        "color": "rgba(121, 134, 203, 0.22)",
-        "border": "#3949AB",
-        "badge_color": "#283593",
+    "Proteins": {
+        "code": "PR", "ru": "Белки", "en": "Proteins",
+        "cells": (10,), "color": "#F4D84E",
     },
     "Hydrolysable_Tannins": {
-        "ru": "Гидролизуемые таннины",
-        "en": "Hydrolysable Tannins",
-        "cells": [11, 12, 13, 16, 17, 18],
-        "oc_range": (0.50, 1.00),
-        "hc_range": (0.2, 1.4),
-        "polygon": [(0.50, 0.2), (1.00, 0.2), (1.00, 1.4), (0.50, 1.4)],
-        "color": "rgba(255, 138, 101, 0.24)",
-        "border": "#E64A19",
-        "badge_color": "#C62828",
+        "code": "HT", "ru": "Гидролизуемые таннины", "en": "Hydrolysable Tannins",
+        "cells": (11, 12, 13, 16, 17, 18), "color": "#F56C70",
     },
     "Carbohydrates": {
-        "ru": "Углеводы",
-        "en": "Carbohydrates",
-        "cells": [14, 15, 19, 20],
-        "oc_range": (0.50, 1.00),
-        "hc_range": (1.4, 2.2),
-        "polygon": [(0.50, 1.4), (1.00, 1.4), (1.00, 2.2), (0.50, 2.2)],
-        "color": "rgba(207, 216, 220, 0.25)",
-        "border": "#607D8B",
-        "badge_color": "#455A64",
+        "code": "CH", "ru": "Углеводы", "en": "Carbohydrates",
+        "cells": (14, 15, 19, 20), "color": "#B6BEC9",
     },
 }
 
-# Соответствие номеров ячеек на фото-схеме (1..20 с нумерацией по колонкам)
-# хемотипам и цветам
 VK20_PHOTO_CELL_CLASSES = {
-    1: {"ru": "Конденсированные таннины", "en": "Condensed Tannins", "class_key": "Condensed_Tannins", "color": "#7986CB"},
-    2: {"ru": "Конденсированные таннины", "en": "Condensed Tannins", "class_key": "Condensed_Tannins", "color": "#7986CB"},
-    3: {"ru": "Лигнины", "en": "Lignins", "class_key": "Lignins", "color": "#BA68C8"},
-    4: {"ru": "Терпеноиды", "en": "Terpenoids", "class_key": "Terpenoids", "color": "#81C784"},
-    5: {"ru": "Липиды", "en": "Lipids", "class_key": "Lipids", "color": "#4FC3F7"},
-    6: {"ru": "Конденсированные таннины", "en": "Condensed Tannins", "class_key": "Condensed_Tannins", "color": "#7986CB"},
-    7: {"ru": "Конденсированные таннины", "en": "Condensed Tannins", "class_key": "Condensed_Tannins", "color": "#7986CB"},
-    8: {"ru": "Лигнины", "en": "Lignins", "class_key": "Lignins", "color": "#BA68C8"},
-    9: {"ru": "Терпеноиды", "en": "Terpenoids", "class_key": "Terpenoids", "color": "#81C784"},
-    10: {"ru": "Пептиды", "en": "Peptides", "class_key": "Peptides", "color": "#FFF176"},
-    11: {"ru": "Гидролизуемые таннины", "en": "Hydrolysable Tannins", "class_key": "Hydrolysable_Tannins", "color": "#FF8A65"},
-    12: {"ru": "Гидролизуемые таннины", "en": "Hydrolysable Tannins", "class_key": "Hydrolysable_Tannins", "color": "#FF8A65"},
-    13: {"ru": "Гидролизуемые таннины", "en": "Hydrolysable Tannins", "class_key": "Hydrolysable_Tannins", "color": "#FF8A65"},
-    14: {"ru": "Углеводы", "en": "Carbohydrates", "class_key": "Carbohydrates", "color": "#CFD8DC"},
-    15: {"ru": "Углеводы", "en": "Carbohydrates", "class_key": "Carbohydrates", "color": "#CFD8DC"},
-    16: {"ru": "Гидролизуемые таннины", "en": "Hydrolysable Tannins", "class_key": "Hydrolysable_Tannins", "color": "#FF8A65"},
-    17: {"ru": "Гидролизуемые таннины", "en": "Hydrolysable Tannins", "class_key": "Hydrolysable_Tannins", "color": "#FF8A65"},
-    18: {"ru": "Гидролизуемые таннины", "en": "Hydrolysable Tannins", "class_key": "Hydrolysable_Tannins", "color": "#FF8A65"},
-    19: {"ru": "Углеводы", "en": "Carbohydrates", "class_key": "Carbohydrates", "color": "#CFD8DC"},
-    20: {"ru": "Углеводы", "en": "Carbohydrates", "class_key": "Carbohydrates", "color": "#CFD8DC"},
+    cell: region for region in CLASSICAL_VK20_REGIONS.values() for cell in region["cells"]
 }
 
 
@@ -680,40 +608,30 @@ def classify_perminova_2019(row: pd.Series, lang: str = "ru") -> str:
     return "Прочие компоненты" if lang == "ru" else "Other / Unclassified"
 
 
+def _classical_vk20_assignment(oc: float, hc: float, lang: str) -> Tuple[Optional[str], str]:
+    if pd.isna(oc) or pd.isna(hc):
+        return None, "Не определено" if lang == "ru" else "Undefined"
+    if not (VK20_OC_EDGES[0] <= oc <= VK20_OC_EDGES[-1] and VK20_HC_EDGES[0] <= hc <= VK20_HC_EDGES[-1]):
+        return None, "Прочие компоненты" if lang == "ru" else "Other / Unclassified"
+
+    # Internal edges belong to the cell on the right or above. Both outer maxima are included.
+    column = bisect_right(VK20_OC_EDGES[1:-1], oc)
+    row = bisect_right(VK20_HC_EDGES[1:-1], hc)
+    cell = 1 + column * (len(VK20_HC_EDGES) - 1) + row
+    return f"D{cell}", VK20_PHOTO_CELL_CLASSES[cell][lang]
+
+
 def classify_classical_vk20(row: pd.Series, lang: str = "ru") -> str:
-    """
-    Классическое хемотипирование по 20 ячейкам диаграммы Ван-Кревелена (VK-20):
-    7 макро-хемотипов (как на фото-схеме):
-    Липиды (яч. 5), Пептиды (яч. 10), Терпеноиды (яч. 4, 9), Лигнины (яч. 3, 8),
-    Конденсированные таннины (яч. 1, 2, 6, 7), Гидролизуемые таннины (яч. 11, 12, 13, 16, 17, 18),
-    Углеводы (яч. 14, 15, 19, 20).
-    """
-    hc = row.get("H/C", np.nan)
-    oc = row.get("O/C", np.nan)
-    if pd.isna(hc) or pd.isna(oc):
-        return "Не определено" if lang == "ru" else "Undefined"
+    """Return the model VK-20 chemotype at the given atomic ratios."""
+    return _classical_vk20_assignment(row.get("O/C"), row.get("H/C"), lang)[1]
 
-    # Колонка 1 и 2: O/C in [0.00, 0.50]
-    if 0.0 <= oc <= 0.50:
-        if 0.2 <= hc < 1.0:
-            return "Конденсированные таннины" if lang == "ru" else "Condensed Tannins"
-        elif 1.0 <= hc < 1.4:
-            return "Лигнины" if lang == "ru" else "Lignins"
-        elif 1.4 <= hc < 1.8:
-            return "Терпеноиды" if lang == "ru" else "Terpenoids"
-        elif 1.8 <= hc <= 2.2:
-            if oc <= 0.25:
-                return "Липиды" if lang == "ru" else "Lipids"
-            else:
-                return "Пептиды" if lang == "ru" else "Peptides"
-    # Колонка 3 и 4: O/C in (0.50, 1.00]
-    elif 0.50 < oc <= 1.00:
-        if 0.2 <= hc < 1.4:
-            return "Гидролизуемые таннины" if lang == "ru" else "Hydrolysable Tannins"
-        elif 1.4 <= hc <= 2.2:
-            return "Углеводы" if lang == "ru" else "Carbohydrates"
 
-    return "Прочие компоненты" if lang == "ru" else "Other / Unclassified"
+def classical_vk20_assignments(df: pd.DataFrame, lang: str = "ru") -> pd.DataFrame:
+    """Assign model cell IDs and localized chemotypes from the measured ratios."""
+    return pd.DataFrame(
+        [_classical_vk20_assignment(oc, hc, lang) for oc, hc in zip(df["O/C"], df["H/C"])],
+        index=df.index, columns=["VK20_Cell", "Class_Classical_VK20"],
+    )
 
 
 def calculate_descriptors(
@@ -788,7 +706,8 @@ def calculate_descriptors(
     res["Class_Perminova_2019"] = res.apply(lambda r: classify_perminova_2019(r, lang=lang), axis=1)
     res["Class_Kellerman_2014"] = res.apply(lambda r: classify_kellerman_2014(r, lang=lang), axis=1)
     res["Class_Laszakovits_2021"] = res.apply(lambda r: classify_laszakovits_2021(r, lang=lang), axis=1)
-    res["Class_Classical_VK20"] = res.apply(lambda r: classify_classical_vk20(r, lang=lang), axis=1)
+    assignments = classical_vk20_assignments(res, lang)
+    res[assignments.columns] = assignments
 
     # Историческая классификация по модифицированным критериям Хека / Кимова:
     # 1) Kim, S., Kramer, R. W., & Hatcher, P. G. (2003). Anal. Chem., 75(20), 5336-5344.
@@ -820,7 +739,9 @@ def calculate_descriptors(
 
     # Выбор активного разбиения формул по классам
     method_lower = str(classification_method).lower().strip()
-    if "perminova" in method_lower:
+    if method_lower == "classical_vk20":
+        res["Compound_Class"] = res["Class_Classical_VK20"]
+    elif "perminova" in method_lower:
         res["Compound_Class"] = res["Class_Perminova_2019"]
     elif "kellerman" in method_lower:
         res["Compound_Class"] = res["Class_Kellerman_2014"]
@@ -871,13 +792,18 @@ def get_biomolecular_distribution(
     - 'kellerman': разбиение по Kellerman et al. (2014)
     - 'laszakovits': разбиение по Laszakovits & MacKay (2021)
     """
+    scheme_lower = str(scheme).lower().strip()
+    if any(k in scheme_lower for k in ["classical", "vk20", "классич", "photo"]):
+        if not {"O/C", "H/C"}.issubset(assigned_df.columns):
+            assigned_df = calculate_descriptors(assigned_df, lang=lang)
+        # Saved projects may contain class names from an earlier scheme or another language.
+        classes = classical_vk20_assignments(assigned_df, lang)["Class_Classical_VK20"]
+        return {k: round(float(v * 100), 2) for k, v in classes.value_counts(normalize=True).items()}
+
     if "Bio_Class" not in assigned_df.columns:
         assigned_df = calculate_descriptors(assigned_df, lang=lang)
 
-    scheme_lower = str(scheme).lower().strip()
-    if any(k in scheme_lower for k in ["classical", "vk20", "классич", "photo"]) and "Class_Classical_VK20" in assigned_df.columns:
-        col = "Class_Classical_VK20"
-    elif "perminova" in scheme_lower and "Class_Perminova_2019" in assigned_df.columns:
+    if "perminova" in scheme_lower and "Class_Perminova_2019" in assigned_df.columns:
         col = "Class_Perminova_2019"
     elif "kellerman" in scheme_lower and "Class_Kellerman_2014" in assigned_df.columns:
         col = "Class_Kellerman_2014"
@@ -1091,6 +1017,7 @@ def fast_formula_assigner(
     s_min, s_max = bounds.get("S", (0, 1))
 
     polarity = ion_mode_polarity(ion_mode)  # ValueError для неподдерживаемых аддуктов
+    peaks_df = peaks_df.sort_values("mass", kind="stable")
     peaks_m = peaks_df["mass"].values
     peaks_int = peaks_df["intensity"].values
     peaks_norm = peaks_df["norm_intensity"].values if "norm_intensity" in peaks_df.columns else peaks_int
@@ -1290,8 +1217,8 @@ def compute_vk20_grid(df: pd.DataFrame, lang: str = "ru") -> Tuple[np.ndarray, n
     Возвращает матрицу числа формул (pct_count), матрицу взвешенных интенсивностей (pct_weight)
     и сводную таблицу с соотнесением каждого квадрата к соответствующему химическому классу.
     """
-    oc_bins = [0.00, 0.25, 0.50, 0.75, 1.000001]
-    hc_bins = [0.20, 0.60, 1.00, 1.40, 1.80, 2.200001]
+    oc_bins = VK20_OC_EDGES
+    hc_bins = VK20_HC_EDGES
 
     sub = df[
         (df["O/C"] >= 0.0) & (df["O/C"] <= 1.0) &

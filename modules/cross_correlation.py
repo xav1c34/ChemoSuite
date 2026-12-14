@@ -224,13 +224,15 @@ def compute_multiblock_cross_correlation(
     n_feats = len(valid_cols)
     corr_arr = np.full((n_feats, n_feats), np.nan)
     pval_arr = np.full((n_feats, n_feats), np.nan)
+    counts = np.zeros((n_feats, n_feats), dtype=int)
 
     vals = sub_df.values.astype(float)
     for i in range(n_feats):
         for j in range(i, n_feats):
             x = vals[:, i]
             y = vals[:, j]
-            mask = ~np.isnan(x) & ~np.isnan(y)
+            mask = np.isfinite(x) & np.isfinite(y)
+            counts[i, j] = counts[j, i] = int(mask.sum())
             r_val, p_val = np.nan, np.nan
             if np.sum(mask) >= 3 and np.ptp(x[mask]) > 0 and np.ptp(y[mask]) > 0:
                 with warnings.catch_warnings():
@@ -282,6 +284,7 @@ def compute_multiblock_cross_correlation(
                         "Abs_Correlation": round(abs(r), 3),
                         "p_value": float(f"{p:.2e}"),
                         "q_value": float(f"{q:.2e}"),
+                        "n_samples": int(counts[i, j]),
                         "Significant": bool(q < alpha),
                     })
 
@@ -293,6 +296,7 @@ def compute_multiblock_cross_correlation(
         "correlation_matrix": corr_df,
         "p_values": pval_df,
         "q_values": qval_df,
+        "sample_counts": pd.DataFrame(counts, index=valid_cols, columns=valid_cols),
         "block_mapping": block_map,
         "top_cross_correlations": cross_pairs_df,
         "n_tests": n_tests,

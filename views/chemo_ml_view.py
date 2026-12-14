@@ -526,10 +526,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 merged_df = chemo_ml.merge_feature_blocks(df_ms_assembled, eem_df, df_uv=uv_df, df_ftir=ftir_df, df_nmr=nmr_df, df_thermal=thermal_df, df_sec=sec_df, df_elem=elem_df)
                 if not merged_df.empty:
                     if "Class_Target" not in merged_df.columns:
-                        # Разметка по умолчанию: 1 для образцов со словом lignin / impact
-                        merged_df["Class_Target"] = merged_df["Sample_ID"].apply(
-                            lambda s: 1 if any(k in str(s).lower() for k in ["lignin", "impact", "шлам"]) else 0
-                        )
+                        merged_df["Class_Target"] = "Unassigned"
                     st.session_state["fused_data"] = merged_df
                     st.session_state["fused_source"] = "Сессионные спектры (8 модальностей)" if lang == "ru" else "Session Spectra (8 Modalities)"
                     st.success(f"Успешно объединено образцов: {len(merged_df)}" if lang == "ru" else f"Successfully assembled samples: {len(merged_df)}")
@@ -628,7 +625,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                     )
                     if not merged.empty:
                         if "Class_Target" not in merged.columns:
-                            merged["Class_Target"] = 0
+                            merged["Class_Target"] = "Unassigned"
                         st.session_state["fused_data"] = merged
                         src_names = [f.name for f in [f_ms, f_eem, f_uv, f_ftir, f_nmr, f_thermal, f_sec, f_elem] if f is not None]
                         st.session_state["fused_source"] = " + ".join(src_names)
@@ -652,7 +649,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                     if "Sample_ID" not in df_s.columns:
                         raise KeyError("В таблице отсутствует колонка 'Sample_ID'.")
                     if "Class_Target" not in df_s.columns:
-                        df_s["Class_Target"] = 0
+                        df_s["Class_Target"] = "Unassigned"
                     st.session_state["fused_data"] = df_s
                     st.session_state["fused_source"] = f_single.name
                 except Exception as e:
@@ -773,7 +770,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                     st.markdown(f"**{'Распознанные методы:' if lang == 'ru' else 'Detected Modalities:'}** {mods_str}")
 
                 st.markdown(f"**{T[lang]['batch_manifest_title']}**")
-                st.dataframe(batch_res["summary_df"], use_container_width=True, height=220)
+                st_df(batch_res["summary_df"], height=220)
 
                 col_act1, col_act2 = st.columns([1, 1])
                 with col_act1:
@@ -835,8 +832,16 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
             key="ml_fused_editor",
         )
 
+        group_candidates = [c for c in edited_df.columns if c.lower() in {"group", "group_id", "sample_group", "replicate_group"}]
+        group_column = st.selectbox(
+            "Группировка повторов / Replicate grouping",
+            [None] + group_candidates,
+            format_func=lambda value: value or ("Без группировки" if lang == "ru" else "No grouping"),
+            key="ml_group_column_sel",
+        )
+        metadata_columns = {"Sample_ID", "Class_Target", *group_candidates}
         # Методологическое предупреждение при малом N (p >> n)
-        feat_cols_check = [c for c in edited_df.columns if c not in ["Sample_ID", "Class_Target"]]
+        feat_cols_check = [c for c in edited_df.columns if c not in metadata_columns]
         if len(edited_df) < 20 and len(feat_cols_check) > len(edited_df):
             st.info(
                 f"ℹ️ **Методологическое замечание ($p \\gg n$):** Выборка содержит {len(edited_df)} образцов при {len(feat_cols_check)} признаках. "
@@ -869,7 +874,9 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
             is_mbpls = (model_type_sel == "Multi-Block PLS-DA (MB-PLS)")
             is_sopls = (model_type_sel == "Sequential & Orthogonalized PLS (SO-PLS)")
 
-        max_allowed_lvs = max(2, min(5, len(edited_df) - 1))
+        feat_cols_all = [c for c in edited_df.columns if c not in metadata_columns]
+        feat_count_total = max(1, len(feat_cols_all))
+        max_allowed_lvs = max(2, min(getattr(chemo_ml, "MAX_PLS_COMPONENTS", 5), len(edited_df) - 1, feat_count_total))
         col_p1, col_p2, col_p3 = st.columns(3)
         with col_p1:
             strategy_choice = st.selectbox(
@@ -886,13 +893,34 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 n_ortho = st.slider(T[lang]["ml_ortho_slider"], min_value=0, max_value=max(1, max_ortho), value=min(1, max_ortho), key="opls_ortho_slider")
                 use_perm = False
             elif is_spls:
-                n_lvs = st.slider(T[lang]["ml_lvs_slider"], min_value=2, max_value=max_allowed_lvs, value=2, key="spls_lvs_slider") if max_allowed_lvs > 2 else 2
-                feat_count = max(1, len(edited_df.columns) - 2)
-                max_keep = max(4, min(50, feat_count))
-                keep_x_val = st.slider(T[lang]["ml_spls_keep_slider"], min_value=3, max_value=max_keep, value=min(15, max_keep), step=1, key="spls_keep_slider") if max_keep > 3 else min(3, feat_count)
+                if max_allowed_lvs > 2:
+                    n_lvs = st.slider(
+                        T[lang]["ml_lvs_slider"],
+                        min_value=2,
+                        max_value=max_allowed_lvs,
+                        value=min(2, max_allowed_lvs),
+                        key="spls_lvs_slider",
+                        help=f"Ограничение LVs: [2, {max_allowed_lvs}]" if lang == "ru" else f"LVs bounds: [2, {max_allowed_lvs}]",
+                    )
+                else:
+                    n_lvs = 2
+                    st.caption(f"{T[lang]['ml_lvs_slider']} **2** (диапазон: 2..{max_allowed_lvs})" if lang == "ru" else f"{T[lang]['ml_lvs_slider']} **2** (bounds: 2..{max_allowed_lvs})")
+                max_keep = max(4, min(50, feat_count_total))
+                keep_x_val = st.slider(T[lang]["ml_spls_keep_slider"], min_value=3, max_value=max_keep, value=min(15, max_keep), step=1, key="spls_keep_slider") if max_keep > 3 else min(3, feat_count_total)
                 use_perm = False
             elif is_mbpls or is_sopls:
-                n_lvs = st.slider(T[lang]["ml_lvs_slider"], min_value=2, max_value=max_allowed_lvs, value=2, key="mb_pls_lvs_slider") if max_allowed_lvs > 2 else 2
+                if max_allowed_lvs > 2:
+                    n_lvs = st.slider(
+                        T[lang]["ml_lvs_slider"],
+                        min_value=2,
+                        max_value=max_allowed_lvs,
+                        value=min(2, max_allowed_lvs),
+                        key="mb_pls_lvs_slider",
+                        help=f"Ограничение LVs: [2, {max_allowed_lvs}]" if lang == "ru" else f"LVs bounds: [2, {max_allowed_lvs}]",
+                    )
+                else:
+                    n_lvs = 2
+                    st.caption(f"{T[lang]['ml_lvs_slider']} **2** (диапазон: 2..{max_allowed_lvs})" if lang == "ru" else f"{T[lang]['ml_lvs_slider']} **2** (bounds: 2..{max_allowed_lvs})")
                 st.caption(
                     ("Мультиблочная модель использует блоки напрямую (стратегия слияния не применяется). "
                      + ("SO-PLS: число LV задается для каждого блока; порядок блоков = порядок колонок." if is_sopls else ""))
@@ -902,7 +930,18 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 )
                 use_perm = False
             else:
-                n_lvs = st.slider(T[lang]["ml_lvs_slider"], min_value=2, max_value=max_allowed_lvs, value=2, key="pls_lvs_slider") if max_allowed_lvs > 2 else 2
+                if max_allowed_lvs > 2:
+                    n_lvs = st.slider(
+                        T[lang]["ml_lvs_slider"],
+                        min_value=2,
+                        max_value=max_allowed_lvs,
+                        value=min(2, max_allowed_lvs),
+                        key="pls_lvs_slider",
+                        help=f"Ограничение LVs: [2, {max_allowed_lvs}]" if lang == "ru" else f"LVs bounds: [2, {max_allowed_lvs}]",
+                    )
+                else:
+                    n_lvs = 2
+                    st.caption(f"{T[lang]['ml_lvs_slider']} **2** (диапазон: 2..{max_allowed_lvs})" if lang == "ru" else f"{T[lang]['ml_lvs_slider']} **2** (bounds: 2..{max_allowed_lvs})")
                 use_perm = st.checkbox(T[lang]["ml_perm_chk"], value=True, key="pls_perm_chk")
                 n_perm_iter = st.select_slider(
                     "Число пермутаций / Permutations" if lang == "ru" else "Permutation Iterations",
@@ -917,12 +956,15 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
             run_model = st.button(run_btn_label, type="primary", key="btn_run_chemo_model")
 
         if run_model:
-            feat_cols = [c for c in edited_df.columns if c not in ["Sample_ID", "Class_Target"]]
+            feat_cols = [c for c in edited_df.columns if c not in metadata_columns]
             X_input = edited_df[feat_cols]
             y_input = edited_df["Class_Target"].values
+            groups_input = edited_df[group_column].values if group_column else None
 
             unique_classes = np.unique(y_input)
-            if len(unique_classes) < 2:
+            if any(str(label).strip().lower() in {"", "unassigned", "nan", "none"} for label in y_input):
+                st.warning("Назначьте класс каждому образцу перед обучением." if lang == "ru" else "Assign a class to every sample before training.")
+            elif len(unique_classes) < 2:
                 st.warning(T[lang]["ml_warn_two_classes"])
             elif is_opls and len(unique_classes) > 2:
                 st.warning(T[lang]["ml_warn_opls_binary"])
@@ -930,6 +972,8 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 try:
                     with st.spinner(T[lang]["ml_spinner"]):
                         if (is_mbpls or is_sopls) and MULTIBLOCK_AVAILABLE:
+                            if groups_input is not None:
+                                st.warning("Групповая кросс-валидация пока не поддерживается для мультиблочных моделей." if lang == "ru" else "Grouped cross-validation is not yet supported for multiblock models.")
                             res = _fit_multiblock_model(
                                 "mbpls" if is_mbpls else "sopls", X_input, y_input, n_lvs, use_block_scale
                             )
@@ -938,27 +982,29 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                             st.session_state["pls_y_input"] = y_input
                             st.session_state["perm_results"] = None
                         elif is_opls:
-                            res = chemo_ml.train_oplsda_model(X_input, y_input, n_ortho=n_ortho, fusion_strategy=strat_code, block_scaling=use_block_scale)
+                            res = chemo_ml.train_oplsda_model(X_input, y_input, n_ortho=n_ortho, fusion_strategy=strat_code, block_scaling=use_block_scale, groups=groups_input)
                             st.session_state["pls_results"] = res
                             st.session_state["pls_sample_ids"] = edited_df["Sample_ID"].values
                             st.session_state["pls_y_input"] = y_input
                             st.session_state["perm_results"] = None
                         elif is_spls:
-                            res = chemo_ml.train_splsda_model(X_input, y_input, n_components=n_lvs, keep_x=keep_x_val, fusion_strategy=strat_code, block_scaling=use_block_scale)
+                            res = chemo_ml.train_splsda_model(X_input, y_input, n_components=n_lvs, keep_x=keep_x_val, fusion_strategy=strat_code, block_scaling=use_block_scale, groups=groups_input)
                             st.session_state["pls_results"] = res
                             st.session_state["pls_sample_ids"] = edited_df["Sample_ID"].values
                             st.session_state["pls_y_input"] = y_input
                             st.session_state["perm_results"] = None
                         else:
-                            res = chemo_ml.train_plsda_model(X_input, y_input, n_components=n_lvs, fusion_strategy=strat_code, block_scaling=use_block_scale)
+                            res = chemo_ml.train_plsda_model(X_input, y_input, n_components=n_lvs, fusion_strategy=strat_code, block_scaling=use_block_scale, groups=groups_input)
                             st.session_state["pls_results"] = res
                             st.session_state["pls_sample_ids"] = edited_df["Sample_ID"].values
                             st.session_state["pls_y_input"] = y_input
-                            if use_perm:
+                            if use_perm and groups_input is None:
                                 perm_res = chemo_ml.run_permutation_test(X_input, y_input, n_components=n_lvs, n_permutations=n_perm_iter, fusion_strategy=strat_code, block_scaling=use_block_scale)
                                 st.session_state["perm_results"] = perm_res
                             else:
                                 st.session_state["perm_results"] = None
+                                if use_perm and groups_input is not None:
+                                    st.warning("Пермутационный тест для групп пока недоступен." if lang == "ru" else "Permutation testing for grouped samples is not yet available.")
 
                 except ValueError as val_err:
                     st.session_state["pls_results"] = None
@@ -1104,7 +1150,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                         height=580,
                         margin=dict(l=10, r=10, t=30, b=10),
                     )
-                    st_plotly(fig_3d)
+                    st_plotly(fig_3d, filename="ml_scores_3d", lang=lang)
 
                 else:
                     fig_sc = go.Figure()
@@ -1130,19 +1176,42 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                             name=f"Class {c_name}",
                         ))
                     fig_sc.update_layout(xaxis_title=axis_x_lbl, yaxis_title=axis_y_lbl, plot_bgcolor="white", height=520)
-                    st_plotly(fig_sc)
+                    st_plotly(fig_sc, filename="ml_scores_2d", lang=lang)
 
             with tab_ml2:
                 if not vip_df.empty:
-                    top_vip = vip_df.head(15).copy()
+                    col_vip_ctrl1, col_vip_ctrl2 = st.columns([2, 2])
+                    max_vip_avail = len(vip_df)
+                    top_n_vip_max = min(50, max_vip_avail)
+                    with col_vip_ctrl1:
+                        if top_n_vip_max > 2:
+                            top_n_vip = st.slider(
+                                "Число отображаемых VIP-маркеров:" if lang == "ru" else "Top VIP Markers to Display:",
+                                min_value=2,
+                                max_value=top_n_vip_max,
+                                value=min(15, top_n_vip_max),
+                                step=1,
+                                key="ml_top_vip_count_slider",
+                                help="Ограничение количества дескрипторов на графике VIP (от 2 до максимума)" if lang == "ru" else "Limit number of descriptors on VIP chart (from 2 up to max)",
+                            )
+                        else:
+                            top_n_vip = max_vip_avail
+                    with col_vip_ctrl2:
+                        st.caption(
+                            f"Всего дескрипторов: **{max_vip_avail}** | Отображается топ: **{top_n_vip}** (ограничение снизу: 2, сверху: {top_n_vip_max})"
+                            if lang == "ru"
+                            else f"Total descriptors: **{max_vip_avail}** | Displaying top: **{top_n_vip}** (bounds: [2, {top_n_vip_max}])"
+                        )
+
+                    top_vip = vip_df.head(top_n_vip).copy()
                     fig_vip = px.bar(
                         top_vip, x="VIP", y="Descriptor", orientation="h",
                         color="Block" if "Block" in top_vip.columns else None,
                         text=top_vip["VIP"].apply(lambda v: f"{v:.2f}"),
                     )
                     fig_vip.add_vline(x=1.0, line_dash="dash", line_color="black")
-                    fig_vip.update_layout(yaxis=dict(autorange="reversed"), xaxis=dict(title="VIP Score"), height=520)
-                    st_plotly(fig_vip)
+                    fig_vip.update_layout(yaxis=dict(autorange="reversed"), xaxis=dict(title="VIP Score"), height=max(420, 24 * len(top_vip) + 100))
+                    st_plotly(fig_vip, filename="ml_vip_scores", lang=lang)
                     st_df(vip_df)
 
                     if CHEMO_PUBCHEM_AVAILABLE and chemo_pubchem is not None:
@@ -1202,7 +1271,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                         )
                         fig_s.add_hline(y=0.0, line_dash="dash", line_color="#bfbfbf")
                         fig_s.add_vline(x=0.0, line_dash="dash", line_color="#bfbfbf")
-                        st_plotly(fig_s)
+                        st_plotly(fig_s, filename="ml_s_plot", lang=lang)
                         st_df(s_df)
 
             with tab_ml3:
@@ -1218,7 +1287,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                         (f"Confusion matrix from cross-validated predictions ({res.get('CV_Scheme', 'CV')})" if show_cv_cm else "Training (resubstitution) confusion matrix")
                     )
                     fig_cm = px.imshow(cm_mat, text_auto=True, x=cls_labels, y=cls_labels, color_continuous_scale="Blues")
-                    st_plotly(fig_cm)
+                    st_plotly(fig_cm, filename="ml_confusion_matrix", lang=lang)
 
                     train_lbl = "обучение" if lang == "ru" else "training"
                     if not res.get("is_multiclass", False):
@@ -1242,7 +1311,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                     if perm_res is not None:
                         fig_perm = go.Figure(data=[go.Histogram(x=perm_res["perm_q2"], marker_color="#8da9c4")])
                         fig_perm.add_vline(x=perm_res["q2_orig"], line_dash="dash", line_color="#d62728")
-                        st_plotly(fig_perm)
+                        st_plotly(fig_perm, filename="ml_permutation_test", lang=lang)
                         p_perm = perm_res.get("p_val_q2")
                         st.write(f"Empirical p-value = **{p_perm:.4f}**" if _is_finite(p_perm) else "Empirical p-value = **—**")
                     else:
@@ -1257,7 +1326,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 if block_contribs:
                     fig_donut = go.Figure(data=[go.Pie(labels=list(block_contribs.keys()), values=list(block_contribs.values()), hole=0.45)])
                     fig_donut.update_layout(height=420)
-                    st_plotly(fig_donut)
+                    st_plotly(fig_donut, filename="ml_block_contributions", lang=lang)
                 else:
                     st.info("Вклад блоков не определен для данной модели." if lang == "ru" else "Block contributions are not defined for this model.")
                 block_summary = res.get("Block_Summary_df")
@@ -1432,7 +1501,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                         if filtered_top.empty:
                             st.info(f"Нет межблочных пар с |r| >= {min_r_thresh}. Попробуйте снизить порог." if lang == "ru" else f"No inter-block pairs with |r| >= {min_r_thresh}. Try lowering the threshold.")
                         else:
-                            st.dataframe(filtered_top, use_container_width=True, height=260)
+                            st_df(filtered_top, height=260)
 
                             col_dl1, col_dl2 = st.columns(2)
                             with col_dl1:
@@ -1481,9 +1550,9 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
 
                 # Комплексные аналитические паспорта
                 st.markdown(
-                    f'<div style="background-color: #f0f4f8; padding: 14px 18px; border-radius: 8px; border-left: 5px solid #0b2545; margin-bottom: 16px;">'
-                    f'<h4 style="margin: 0 0 6px 0; color: #0b2545;">{T[lang]["ml_dl_html_passport_btn"]} & {T[lang]["ml_dl_passport_btn"]}</h4>'
-                    f'<p style="margin: 0; color: #495057; font-size: 13px;">{T[lang]["ml_html_passport_desc"]}</p>'
+                    f'<div class="nordic-card" style="border-left: 4px solid var(--nl-brand-blue); margin-bottom: 16px;">'
+                    f'<h4 style="margin: 0 0 6px 0; color: var(--nl-text-primary); font-size: 15px;">{T[lang]["ml_dl_html_passport_btn"]} & {T[lang]["ml_dl_passport_btn"]}</h4>'
+                    f'<p style="margin: 0; color: var(--nl-text-muted); font-size: 13px;">{T[lang]["ml_html_passport_desc"]}</p>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )

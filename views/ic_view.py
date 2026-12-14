@@ -208,7 +208,7 @@ def render_ic_studio(T: dict, lang: str):
                 template="plotly_white",
             )
             fig_anions.update_layout(margin=dict(l=20, r=20, t=20, b=20), height=350)
-            st_plotly(fig_anions)
+            st_plotly(fig_anions, filename=f"ic_anions_{active_id}", lang=lang)
 
         with c_chart2:
             st.write("#### " + ("Соотношение катионов активного образца (мг/л):" if lang == "ru" else "Cations Distribution (mg/L):"))
@@ -227,7 +227,7 @@ def render_ic_studio(T: dict, lang: str):
                 template="plotly_white",
             )
             fig_cat.update_layout(margin=dict(l=20, r=20, t=20, b=20), height=350)
-            st_plotly(fig_cat)
+            st_plotly(fig_cat, filename=f"ic_cations_{active_id}", lang=lang)
 
     # TAB 2: Диагностика & Маркеры стока
     with tab2:

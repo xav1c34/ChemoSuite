@@ -508,39 +508,83 @@ code, pre, .mono-val, [data-testid="stMarkdownContainer"] code {
    STREAMLIT COMPONENT REFINEMENT (ZERO-FLICKER & NO DOUBLE-CLICK BUG)
    ============================================================================== */
 
-/* Modern Segmented Tabs */
+/* Level 1: Primary Stage Tabs (Glassmorphic Segmented Control) */
 .stTabs [data-baseweb="tab-list"] {
-  gap: 4px;
-  background-color: var(--nl-bg-surface);
-  padding: 4px;
-  border-radius: var(--nl-radius-md);
+  gap: 6px;
+  background: linear-gradient(180deg, rgba(15, 21, 35, 0.8) 0%, rgba(10, 14, 23, 0.9) 100%);
+  backdrop-filter: blur(12px);
+  padding: 6px;
+  border-radius: var(--nl-radius-lg);
   border: 1px solid var(--nl-border-subtle);
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .stTabs [data-baseweb="tab"] {
-  padding: 8px 16px;
-  border-radius: var(--nl-radius-sm);
-  font-size: 13px;
+  padding: 10px 20px;
+  border-radius: var(--nl-radius-md);
+  font-size: 13.5px;
   font-weight: 600;
+  letter-spacing: -0.1px;
   color: var(--nl-text-muted) !important;
-  border: none !important;
+  border: 1px solid transparent !important;
   background-color: transparent !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .stTabs [data-baseweb="tab"]:hover {
   color: var(--nl-text-primary) !important;
-  background-color: var(--nl-bg-muted) !important;
+  background-color: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .stTabs [aria-selected="true"] {
   color: #ffffff !important;
-  background-color: var(--nl-brand-blue) !important;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.4) !important;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.9) 0%, rgba(59, 130, 246, 0.95) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: 0 0 16px rgba(59, 130, 246, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
 }
 
 .stTabs [data-baseweb="tab-border"] {
   display: none !important;
+}
+
+/* Level 2: Nested Subtabs (Sleek Minimalist Instrument Pills) */
+div[data-baseweb="tab-panel"] .stTabs [data-baseweb="tab-list"] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  padding: 0 0 8px 0 !important;
+  border: none !important;
+  border-bottom: 1px solid var(--nl-border-subtle) !important;
+  border-radius: 0 !important;
+  gap: 8px !important;
+  box-shadow: none !important;
+  margin-bottom: 18px !important;
+}
+
+div[data-baseweb="tab-panel"] .stTabs [data-baseweb="tab"] {
+  padding: 6px 14px !important;
+  border-radius: var(--nl-radius-full) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: var(--nl-text-muted) !important;
+  background-color: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid var(--nl-border-subtle) !important;
+  box-shadow: none !important;
+}
+
+div[data-baseweb="tab-panel"] .stTabs [data-baseweb="tab"]:hover {
+  color: var(--nl-text-primary) !important;
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: var(--nl-border-medium) !important;
+}
+
+div[data-baseweb="tab-panel"] .stTabs [data-baseweb="tab"][aria-selected="true"] {
+  background: rgba(59, 130, 246, 0.15) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(59, 130, 246, 0.4) !important;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.25) !important;
+  font-weight: 600 !important;
 }
 
 /* BUTTONS — ZERO TRANSFORMS TO PREVENT DOUBLE-CLICK BUG */
@@ -555,6 +599,7 @@ code, pre, .mono-val, [data-testid="stMarkdownContainer"] code {
   box-shadow: var(--nl-shadow-sm) !important;
   /* NO transform to ensure click registers on 1st tap! */
   transform: none !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
 .stButton > button:hover {
@@ -912,5 +957,128 @@ div[data-testid="stBackdrop"] {
   border: 1px dashed rgba(148, 163, 184, 0.25);
   opacity: 0.75;
 }
+
+/* ==============================================================================
+   SAMPLE TOOLBAR TEXT PROTECTION (PREVENTS INVISIBLE TEXT IN DARK MODE)
+   ============================================================================== */
+.sample-toolbar, .nordic-sample-toolbar {
+  color: var(--nl-text-primary) !important;
+}
+
+.sample-toolbar div, .sample-toolbar span:not(.sample-chip):not([class*="material-"]),
+.nordic-sample-toolbar div, .nordic-sample-toolbar span:not(.sample-tag):not([class*="material-"]) {
+  color: var(--nl-text-primary) !important;
+}
+
+/* ==============================================================================
+   QUICK-START HERO & SCIENTIFIC EMPTY STATES
+   ============================================================================== */
+.cs-hero-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.75) 0%, rgba(10, 14, 23, 0.95) 100%);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  border-radius: var(--nl-radius-lg);
+  padding: 24px 28px;
+  margin-bottom: 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(59, 130, 246, 0.1);
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(12px);
+}
+
+.cs-hero-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #3b82f6 0%, #06b6d4 50%, #8b5cf6 100%);
+}
+
+.cs-hero-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.cs-hero-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: #60a5fa;
+  box-shadow: 0 0 16px rgba(59, 130, 246, 0.3);
+}
+
+.cs-hero-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.cs-hero-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.cs-hero-desc {
+  font-size: 13.5px;
+  color: #94a3b8;
+  margin: 0 0 18px 0;
+  line-height: 1.6;
+}
+
+/* ==============================================================================
+   PULSING STATUS GLOW & SLIM INSTRUMENT SCROLLBARS
+   ============================================================================== */
+@keyframes statusDotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 6px currentColor; }
+  50% { opacity: 0.55; transform: scale(0.85); box-shadow: 0 0 2px currentColor; }
+}
+
+.status-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background-color: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  animation: statusDotPulse 2.4s infinite ease-in-out;
+  display: inline-block;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--nl-bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+  transition: background 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.5);
+}
+
 
 

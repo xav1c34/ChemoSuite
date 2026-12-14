@@ -404,7 +404,7 @@ def render_nmr_studio(T: dict, lang: str):
             showlegend=True,
             template="plotly_white",
         )
-        st_plotly(fig_radar)
+        st_plotly(fig_radar, filename=f"nmr_radar_{active_name}", lang=lang)
 
     # =========================================================================
     # ВКЛАДКА 3: 🔍 ДЕКОНВОЛЮЦИЯ И СПЕКТРАЛЬНАЯ БИБЛИОТЕКА

@@ -267,5 +267,7 @@ scratch/
 .agent_usage.json
 .agent_usage.json.tmp
 uploaded_spectra/
+local_outputs/
+.venv/
 
 

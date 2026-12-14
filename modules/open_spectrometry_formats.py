@@ -666,7 +666,7 @@ def export_mztab_m(
     **kwargs: Any,
 ) -> str:
     """
-    Generate Metabolomics Standards Initiative (MSI) compliant mzTab-M table.
+    Generate an experimental mzTab-M-like table, not validated for standard compliance.
 
     Flexibly accepts:
     - export_mztab_m(metadata, features_df)
@@ -722,17 +722,14 @@ def export_mztab_m(
     out.write("SMH\t" + "\t".join(headers) + "\n")
 
     # 3. SML Rows
-    for idx, row in actual_df.iterrows():
-        sml_id = str(idx + 1)
+    for idx, (_, row) in enumerate(actual_df.iterrows(), start=1):
+        sml_id = str(idx)
         formula = str(row.get("Formula", row.get("formula", "N/A")))
         smiles = str(row.get("SMILES", row.get("smiles", "N/A")))
-        mass = str(row.get("m/z", row.get("mz", row.get("mass", row.get("theor_mass", row.get("exact_mass", "0.0"))))))
-        adduct = str(row.get("adduct", "[M-H]-"))
-        raw_score = row.get("VIP", row.get("concordance_score", row.get("reliability_score", 1.0)))
-        try:
-            score = str(round(float(raw_score), 3))
-        except (ValueError, TypeError):
-            score = "1.0"
+        mass = row.get("theoretical_neutral_mass", row.get("exact_mass", None))
+        mass = str(mass) if mass is not None and pd.notna(mass) else "null"
+        adduct = row.get("adduct", None)
+        adduct = str(adduct) if adduct is not None and pd.notna(adduct) else "null"
 
         row_data = [
             sml_id,
@@ -740,8 +737,8 @@ def export_mztab_m(
             smiles,
             mass,
             adduct,
-            "1",
-            score
+            "null",
+            "null"
         ]
         out.write("SML\t" + "\t".join(row_data) + "\n")
 

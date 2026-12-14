@@ -11,6 +11,17 @@ import pytest
 import batch_screener
 
 
+def test_batch_preserves_missing_values_and_does_not_infer_class(monkeypatch):
+    def fake_process(data, filename, **_kwargs):
+        return {"sample_id": filename, "modality": "FTIR", "status": "success", "n_points": 1,
+                "descriptors": {"feature_a" if filename.startswith("Baikal") else "feature_b": 1.0}, "message": ""}
+    monkeypatch.setattr(batch_screener, "process_single_file", fake_process)
+    fused = batch_screener.batch_screen_files([("Baikal_01", b""), ("Lignin_01", b"")])["fused_df"]
+    assert set(fused["Class_Target"]) == {"Unassigned"}
+    assert fused["feature_a"].isna().sum() == 1
+    assert fused["feature_b"].isna().sum() == 1
+
+
 def test_detect_file_modality_by_name():
     """Проверка автодетекции модальностей по именам файлов."""
     assert batch_screener.detect_file_modality(b"", "Sample_01_fticr.csv")["modality"] == "FT-ICR MS"
