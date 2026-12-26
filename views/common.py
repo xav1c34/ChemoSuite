@@ -9,6 +9,7 @@ from typing import Optional, Dict, Any
 import numpy as np
 import pandas as pd
 import streamlit as st
+from modules.figure_style import copy_mpl, style_mpl, style_plotly
 
 try:
     from modules.project_io import safe_spectrum_name
@@ -134,77 +135,13 @@ def st_df(data, **kwargs):
 
 
 def apply_instrument_theme(fig):
-    """
-    Applies unified Apple Pro Scientific / Deep OLED Black theme to any Plotly figure.
-    Overrides legacy hardcoded 'white' backgrounds and light grey gridlines with
-    deep obsidian glass surfaces, crisp typography, and luminous instrumental accents.
-    """
-    if fig is None:
-        return fig
+    return style_plotly(fig, get_export_style()["plot_mode"])
 
-    dark_paper = "#0a0e17"
-    dark_plot = "#070a12"
-    text_color = "#f1f5f9"
-    grid_color = "rgba(255, 255, 255, 0.08)"
-    zeroline_color = "rgba(255, 255, 255, 0.16)"
 
-    try:
-        layout = getattr(fig, "layout", None)
-        if layout is not None:
-            # Normalize backgrounds
-            p_bg = str(getattr(layout, "plot_bgcolor", "") or "").lower()
-            pap_bg = str(getattr(layout, "paper_bgcolor", "") or "").lower()
-            if p_bg in ["white", "#ffffff", "#fff", "rgb(255,255,255)", "rgb(255, 255, 255)", "rgba(255,255,255,1)"] or not p_bg:
-                fig.layout.plot_bgcolor = dark_plot
-            if pap_bg in ["white", "#ffffff", "#fff", "rgb(255,255,255)", "rgb(255, 255, 255)", "rgba(255,255,255,1)"] or not pap_bg:
-                fig.layout.paper_bgcolor = dark_paper
-
-            # Typography
-            fig.layout.font = dict(
-                family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
-                color=text_color,
-                size=12,
-            )
-
-            # Hoverlabel styling
-            fig.layout.hoverlabel = dict(
-                bgcolor="#0f172a",
-                bordercolor="rgba(59, 130, 246, 0.6)",
-                font=dict(
-                    family="JetBrains Mono, SFMono-Regular, monospace",
-                    color="#f8fafc",
-                    size=12,
-                ),
-            )
-
-            # Update axes
-            for ax_attr in ["xaxis", "yaxis", "xaxis2", "yaxis2", "xaxis3", "yaxis3", "xaxis4", "yaxis4"]:
-                if hasattr(layout, ax_attr):
-                    ax = getattr(layout, ax_attr)
-                    if ax:
-                        ax_gc = str(getattr(ax, "gridcolor", "") or "").lower()
-                        if ax_gc in ["#f1f3f5", "white", "#ffffff", "#eee", "#f0f0f0", "grey", "gray"] or not ax_gc:
-                            ax.gridcolor = grid_color
-                        ax.zerolinecolor = zeroline_color
-                        ax.linecolor = grid_color
-                        ax.tickfont = dict(color="#94a3b8", size=11)
-
-            # Update 3D Scenes if any
-            for scene_attr in ["scene", "scene2", "scene3"]:
-                if hasattr(layout, scene_attr):
-                    sc = getattr(layout, scene_attr)
-                    if sc:
-                        for dim in ["xaxis", "yaxis", "zaxis"]:
-                            if hasattr(sc, dim):
-                                sax = getattr(sc, dim)
-                                if sax:
-                                    sax.backgroundcolor = dark_plot
-                                    sax.gridcolor = grid_color
-                                    sax.showbackground = True
-    except Exception:
-        pass
-
-    return fig
+def st_scientific_pyplot(fig):
+    # Keep the original artists intact for export overrides.
+    style = {"plot_mode": get_export_style()["plot_mode"]}
+    st.pyplot(style_mpl(copy_mpl(fig), style))
 
 
 def _render_download_button(
@@ -235,6 +172,8 @@ def _render_download_button(
 
 DEFAULT_EXPORT_STYLE: Dict[str, Any] = {
     "export_format": "both",
+    "plot_mode": "interactive",
+    "width_mm": 180,
     "dpi": 300,
     "theme": "auto",
     "bg_color": "#ffffff",
@@ -274,7 +213,7 @@ def _get_theme_labels(is_ru: bool) -> Dict[str, str]:
     return {
         "auto": "Как на экране" if is_ru else "Match Screen",
         "light": "Белый (публикация)" if is_ru else "White (Publication)",
-        "dark": "Тёмный (OLED)" if is_ru else "Dark (OLED)",
+        "dark": "Тёмный" if is_ru else "Dark",
         "transparent": "Прозрачный фон" if is_ru else "Transparent",
         "custom": "Свой цвет фона" if is_ru else "Custom Background",
     }
@@ -339,13 +278,24 @@ def render_export_settings_panel(lang: str = "ru") -> Dict[str, Any]:
     is_ru = (lang or "ru").lower() == "ru"
     cur = get_export_style()
 
-    exp_title = "🎨 Настройки скачивания графиков" if is_ru else "🎨 Plot Export Settings"
-    with st.expander(exp_title, expanded=False):
-        fmt_options = ["both", "png", "svg"]
+    modes = ["Интерактивный", "Публикационный"] if is_ru else ["Interactive", "Publication"]
+    choice = st.radio(
+        "Стиль графиков" if is_ru else "Figure style", modes, horizontal=True,
+        index=int(cur["plot_mode"] == "publication"), key="figure_mode_ru" if is_ru else "figure_mode_en",
+    )
+    mode = ("interactive", "publication")[modes.index(choice)]
+    width_mm = cur["width_mm"]
+    with st.expander("Экспорт графиков" if is_ru else "Figure export", expanded=False):
+        if mode == "publication":
+            width_mm = st.selectbox(
+                "Ширина рисунка, мм" if is_ru else "Figure width (mm)",
+                [85, 180], index=int(width_mm == 180), key="figure_width_mm",
+            )
+            st.caption("85 мм — одна колонка, 180 мм — две." if is_ru else "85 mm for one column, 180 mm for two.")
+        fmt_options = ["both", "png", "svg", "pdf", "all"]
         fmt_labels = {
-            "both": "PNG + SVG (оба)" if is_ru else "PNG + SVG (Both)",
-            "png": "Только PNG" if is_ru else "PNG only",
-            "svg": "Только SVG (вектор)" if is_ru else "SVG only (Vector)",
+            "both": "PNG + SVG", "png": "PNG", "svg": "SVG", "pdf": "PDF",
+            "all": "PNG + SVG + PDF",
         }
         cur_fmt = cur["export_format"] if cur["export_format"] in fmt_options else "both"
         export_format = st.selectbox(
@@ -357,7 +307,7 @@ def render_export_settings_panel(lang: str = "ru") -> Dict[str, Any]:
         )
 
         dpi = int(cur.get("dpi", 300))
-        if export_format in ("both", "png"):
+        if export_format in ("both", "png", "all"):
             dpi_opts = [150, 300, 600]
             cur_dpi = dpi if dpi in dpi_opts else 300
             dpi = st.select_slider(
@@ -449,6 +399,8 @@ def render_export_settings_panel(lang: str = "ru") -> Dict[str, Any]:
 
         updated = {
             "export_format": export_format,
+            "plot_mode": mode,
+            "width_mm": width_mm,
             "dpi": dpi,
             "theme": theme,
             "bg_color": bg_color,
@@ -475,8 +427,9 @@ def st_plotly(
     **kwargs,
 ):
     """Render interactive Plotly chart with modern instrument ergonomics and PNG/SVG download buttons."""
-    fig = apply_instrument_theme(fig)
     style = get_export_style()
+    fig = style_plotly(fig, style["plot_mode"])
+    kwargs["theme"] = None
     dpi = int(style.get("dpi", 300))
     resolved_filename = sanitize_filename(
         filename if filename else infer_figure_filename(fig),
@@ -493,6 +446,7 @@ def st_plotly(
             "scale": max(1, min(4, round(dpi / 100))),
         },
     }
+    config.update(kwargs.pop("config", {}))
     try:
         chart_res = st.plotly_chart(fig, width="stretch", config=config, **kwargs)
     except TypeError:
@@ -575,7 +529,7 @@ def _render_inline_style_popover(
 ) -> None:
     """Render compact per-chart color palette & background selector popover next to download buttons."""
     pal_short = _get_palette_short_label(str(active_style.get("color_palette") or "auto"), is_ru)
-    pop_label = f"🎨 Цвет: {pal_short}" if is_ru else f"🎨 Color: {pal_short}"
+    pop_label = f"Цвет: {pal_short}" if is_ru else f"Color: {pal_short}"
 
     pal_labels = _get_palette_labels(is_ru)
     global_pal = str(base_style.get("color_palette") or "auto")
@@ -657,7 +611,7 @@ def get_plot_download_buttons(
     lang: str = "ru",
     key_prefix: Optional[str] = None,
 ):
-    """Export Matplotlib or Plotly figure as PNG and/or SVG download buttons using active export style."""
+    """Export Matplotlib or Plotly figure as PNG, SVG or PDF download buttons using active export style."""
     if fig is None:
         return
 
@@ -667,8 +621,8 @@ def get_plot_download_buttons(
 
     active_lang = (lang or st.session_state.get("lang", "ru")).lower()
     is_ru = active_lang == "ru"
-    label_png = f"📥 Скачать PNG ({dpi} DPI)" if is_ru else f"📥 Download PNG ({dpi} DPI)"
-    label_svg = "📐 Скачать SVG (Вектор)" if is_ru else "📐 Download SVG (Vector)"
+    label_png = f"Скачать PNG ({dpi} DPI)" if is_ru else f"Download PNG ({dpi} DPI)"
+    label_svg = "Скачать SVG (Вектор)" if is_ru else "Download SVG (Vector)"
     safe_base = sanitize_filename(base_filename, default="chemosuite_plot")
 
     seq = _next_download_seq()
@@ -676,88 +630,33 @@ def get_plot_download_buttons(
     slot_key = _next_chart_slot_key(safe_base, key_prefix=key_prefix)
     style = _resolve_inline_plot_style(base_style, slot_key)
 
-    need_png = export_format in ("both", "png")
-    need_svg = export_format in ("both", "svg")
-    show_popover = _can_render_inline_popover()
+    formats = {"both": ("png", "svg"), "all": ("png", "svg", "pdf")}.get(
+        export_format, (export_format,)
+    )
+    mime = {"png": "image/png", "svg": "image/svg+xml", "pdf": "application/pdf"}
+    labels = {"png": label_png, "svg": label_svg, "pdf": "Скачать PDF" if is_ru else "Download PDF"}
+    native = hasattr(fig, "savefig")
+    snapshot = fig if native else snapshot_plotly_figure(fig)
+    deferred = not native and _supports_deferred_download()
 
-    png_data: Any = None
-    svg_data: Any = None
-    if hasattr(fig, "savefig"):
-        # Eagerly serialize Matplotlib figures because callers often close them immediately afterwards.
-        if need_png:
-            png_data = export_figure_bytes(fig, fmt="png", dpi=dpi, style=style)
-        if need_svg:
-            svg_data = export_figure_bytes(fig, fmt="svg", style=style)
-    else:
-        fig_snapshot = snapshot_plotly_figure(fig)
-        style_snapshot = dict(style)
-        if _supports_deferred_download():
-            if need_png:
-                png_data = lambda snap=fig_snapshot, st_cfg=style_snapshot, d=dpi: export_figure_bytes(
-                    snap, fmt="png", dpi=d, style=st_cfg
-                )
-            if need_svg:
-                svg_data = lambda snap=fig_snapshot, st_cfg=style_snapshot: export_figure_bytes(
-                    snap, fmt="svg", style=st_cfg
-                )
-        else:
-            if need_png:
-                png_data = export_figure_bytes(fig_snapshot, fmt="png", dpi=dpi, style=style_snapshot)
-            if need_svg:
-                svg_data = export_figure_bytes(fig_snapshot, fmt="svg", style=style_snapshot)
+    def emit():
+        for fmt in formats:
+            def render(fmt=fmt):
+                return export_figure_bytes(snapshot, fmt=fmt, dpi=dpi, style=style)
 
-    def _emit_buttons():
-        if need_png:
             _render_download_button(
-                label=label_png,
-                data=png_data,
-                file_name=f"{safe_base}.png",
-                mime="image/png",
-                key=f"dl_png_{key_base}",
+                label=labels[fmt], data=render if deferred else render(),
+                file_name=f"{safe_base}.{fmt}", mime=mime[fmt], key=f"dl_{fmt}_{key_base}",
             )
-        if need_svg:
-            _render_download_button(
-                label=label_svg,
-                data=svg_data,
-                file_name=f"{safe_base}.svg",
-                mime="image/svg+xml",
-                key=f"dl_svg_{key_base}",
-            )
-        if show_popover:
+        if _can_render_inline_popover():
             _render_inline_style_popover(base_style, style, slot_key, is_ru)
 
     try:
-        with st.container(horizontal=True, wrap=True, gap="small"):
-            _emit_buttons()
+        container = st.container(horizontal=True, wrap=True, gap="small")
     except TypeError:
-        try:
-            cols = st.columns([1.8, 1.8, 1.8, 2.6])
-            c_idx = 0
-            if need_png:
-                with cols[c_idx]:
-                    _render_download_button(
-                        label=label_png,
-                        data=png_data,
-                        file_name=f"{safe_base}.png",
-                        mime="image/png",
-                        key=f"dl_png_{key_base}",
-                    )
-                c_idx += 1
-            if need_svg:
-                with cols[c_idx]:
-                    _render_download_button(
-                        label=label_svg,
-                        data=svg_data,
-                        file_name=f"{safe_base}.svg",
-                        mime="image/svg+xml",
-                        key=f"dl_svg_{key_base}",
-                    )
-                c_idx += 1
-            if show_popover:
-                with cols[c_idx]:
-                    _render_inline_style_popover(base_style, style, slot_key, is_ru)
-        except Exception:
-            _emit_buttons()
+        container = st.container()
+    with container:
+        emit()
 
 
 def ensure_sample_peaks(sample: Optional[Dict[str, Any]]) -> Optional[pd.DataFrame]:

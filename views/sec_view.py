@@ -52,7 +52,7 @@ def render_sec_studio(T: dict, lang: str):
 
     with st.popover("ℹ️ " + ("Руководство: Эксклюзионная хроматография (SEC / GPC) в анализе РОВ и лигнина" if lang == "ru" else "Guide: Size-Exclusion Chromatography (SEC / GPC) in NOM & Lignin Analysis"), width="stretch"):
         st.markdown(r"""
-### 🔬 Физико-химические основы гель-проникающей хроматографии (SEC / GPC) природного и техногенного органического вещества
+### Физико-химические основы гель-проникающей хроматографии (SEC / GPC) природного и техногенного органического вещества
 
 **Эксклюзионная хроматография (HPSEC / GPC)** — фундаментальный физико-химический метод оценки молекулярно-массового распределения (ММР / MWD), полидисперсности и надмолекулярной ассоциации природного органического вещества (РОВ/DOM, гуминовые и фульвокислоты) и техногенных лигносульфонатов и шлам-лигнина.
 
@@ -67,14 +67,14 @@ def render_sec_studio(T: dict, lang: str):
 
 ---
 
-### 📊 Среднемолекулярные массы и коэффициенты полидисперсности:
+### Среднемолекулярные массы и коэффициенты полидисперсности:
 * **Среднечисловая масса ($M_n$):** $M_n = \frac{\sum h_i}{\sum (h_i / M_i)}$ — чувствительна к низкомолекулярным олигомерам и мономерам.
 * **Среднемассовая масса ($M_w$):** $M_w = \frac{\sum (h_i \cdot M_i)}{\sum h_i}$ — отражает основной гидродинамический объем макромолекул.
 * **z-Средняя масса ($M_z$):** $M_z = \frac{\sum (h_i \cdot M_i^2)}{\sum (h_i \cdot M_i)}$ — чувствительна к крупным полимерным сеткам и коллоидным агрегатам.
 * **Индекс полидисперсности ($Đ$ или PDI):** $Đ = \frac{M_w}{M_n}$. Для монодисперсных биополимеров $Đ \approx 1.0$; для природных фульвокислот $Đ \approx 1.3–2.2$; для техногенного поликонденсированного лигнина $Đ > 3.0–8.0$.
 * **Отношение $HMW/LMW$:** $\frac{\text{Frac I} + \text{Frac II}}{\text{Frac IV}}$ — чувствительный дискриминантный маркер техногенной трансформации водной экосистемы.
 """ if lang == "ru" else r"""
-### 🔬 Physicochemical Principles of Size-Exclusion Chromatography (SEC / GPC) in NOM & Lignin Analysis
+### Physicochemical Principles of Size-Exclusion Chromatography (SEC / GPC) in NOM & Lignin Analysis
 
 **Size-Exclusion Chromatography (HPSEC / GPC)** separates macromolecules according to their hydrodynamic volume ($V_h$) in porous stationary phase pores without non-size interactions:
 
@@ -87,7 +87,7 @@ def render_sec_studio(T: dict, lang: str):
 
 ---
 
-### 📊 Average Molecular Weights & Polydispersity Metrics:
+### Average Molecular Weights & Polydispersity Metrics:
 * **Number-Average MW ($M_n$):** $M_n = \frac{\sum h_i}{\sum (h_i / M_i)}$ — sensitive to low-molecular weight oligomers.
 * **Weight-Average MW ($M_w$):** $M_w = \frac{\sum (h_i \cdot M_i)}{\sum h_i}$ — represents average hydrodynamic bulk mass.
 * **z-Average MW ($M_z$):** $M_z = \frac{\sum (h_i \cdot M_i^2)}{\sum (h_i \cdot M_i)}$ — sensitive to ultra-high mass supramolecular aggregates.
@@ -110,7 +110,7 @@ def render_sec_studio(T: dict, lang: str):
 
         # Настройки хроматографической колонки
         custom_calib = None
-        with st.expander("⚙️ " + ("Параметры колонки и калибровки" if lang == "ru" else "Column & Calibration Settings"), expanded=False):
+        with st.expander(("Параметры колонки и калибровки" if lang == "ru" else "Column & Calibration Settings"), expanded=False):
             calib_preset_choices = list(sec_core.CALIBRATION_PRESETS.keys()) + [_CUSTOM_CALIB_KEY]
             calib_preset = st.selectbox(
                 T[lang]["sec_calib_preset_label"],
@@ -557,7 +557,7 @@ def render_sec_studio(T: dict, lang: str):
                     text="Sample_ID" if "Sample_ID" in df_plot_sec.columns else None,
                     size="_size",
                     color="Class_Target" if "Class_Target" in df_plot_sec.columns else None,
-                    color_continuous_scale="Teal",
+                    color_continuous_scale="Viridis",
                     title="Molecular Weight (Mw) vs Polydispersity Index (Đ)" if lang == "en" else "Молекулярная масса (Mw) vs Полидисперсность (Đ)",
                     labels={
                         "SEC_Mw": "Weight-Average MW Mw (Da)",

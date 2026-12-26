@@ -51,7 +51,7 @@ def render_thermal_studio(T: dict, lang: str):
 
     with st.popover("ℹ️ " + ("Руководство: Аналитический пиролиз (Py-GC-MS) и термогравиметрия (TGA/DTG) в анализе РОВ и лигнина" if lang == "ru" else "Guide: Analytical Pyrolysis (Py-GC-MS) & Thermogravimetry (TGA/DTG) in NOM & Lignin Analysis"), width="stretch"):
         st.markdown(r"""
-### 🔬 Физико-химические основы термодеструкции природного и техногенного органического вещества
+### Физико-химические основы термодеструкции природного и техногенного органического вещества
 
 **Аналитический пиролиз (Flash Py-GC-MS, 500–600°C)** в бескислородной среде гелия вызывает термический разрыв наименее прочных связей ($\beta$-O-4, $\beta$-5, алифатические мостики) макромолекулярного скелета, высвобождая летучие мономерные фрагменты, отражающие структуру исходного полимера:
 
@@ -65,7 +65,7 @@ def render_thermal_studio(T: dict, lang: str):
 
 ---
 
-### 📊 Хемометрические индексы пиролиза:
+### Хемометрические индексы пиролиза:
 * **Индекс $S/G$:** Отношение сирингильных мономеров к гваяцильным. Для чистых хвойных лигнинов $S/G \approx 0.01–0.05$; для лиственных $S/G > 1.0$.
 * **Индекс $H/G$:** Доля неметоксилированных фенолов. Возрастает при деметилировании и микробной биодеградации.
 * **Индекс $L/C$:** Отношение суммарного пула лигнина $(G+S+H)$ к углеводам. Ключевой биомаркер зрелости и техногенного загрязнения лигнином.
@@ -73,7 +73,7 @@ def render_thermal_studio(T: dict, lang: str):
 
 ---
 
-### 🔥 Термогравиметрия (TGA) и дифференциальная термогравиметрия (DTG, $-dm/dT$):
+### Термогравиметрия (TGA) и дифференциальная термогравиметрия (DTG, $-dm/dT$):
 Кривая убыли массы и скорость термодеструкции разделяются на 4 температурные зоны:
 1. **Зона I ($T < 150^\circ\text{C}$):** Десорбция гигроскопической влаги, окклюдированных газов и сверхлетучих фрагментов.
 2. **Зона II ($150–350^\circ\text{C}$):** Деструкция гемицеллюлоз, эфирных связей $\beta$-O-4 и алифатических боковых цепей ($\Delta m_{\text{aliph}}$).
@@ -81,7 +81,7 @@ def render_thermal_studio(T: dict, lang: str):
 4. **Зона IV ($T > 600^\circ\text{C}$):** Обугливание высококонденсированного полиароматического кокса и термолиз минерального зольного остатка.
 * **Thermal Index ($TI$):** $TI = \frac{\Delta m_{\text{III}}}{\Delta m_{\text{II}}} = \frac{\Delta m_{\text{arom}}}{\Delta m_{\text{aliph}}}$. Отражает термическую стабильность и долю тугоплавкого конденсированного лигнина.
 """ if lang == "ru" else r"""
-### 🔬 Physicochemical Principles of Thermal Degradation in NOM & Lignin
+### Physicochemical Principles of Thermal Degradation in NOM & Lignin
 
 **Analytical Pyrolysis (Flash Py-GC-MS, 500–600°C)** under inert helium cleaves weaker ether ($\beta$-O-4) and aliphatic bonds, liberating volatile monomers that reflect structural precursors:
 
@@ -95,7 +95,7 @@ def render_thermal_studio(T: dict, lang: str):
 
 ---
 
-### 📊 Pyrolysis Chemometric Indices:
+### Pyrolysis Chemometric Indices:
 * **$S/G$ Ratio:** Syringyl-to-guaiacyl ratio ($S/G < 0.05$ for gymnosperms/softwood kraft lignin, $> 1.0$ for angiosperms).
 * **$H/G$ Ratio:** p-Hydroxyphenyl to guaiacyl ratio (increases during demethylation & biodegradation).
 * **$L/C$ Ratio:** Total lignin $(G+S+H)$ to carbohydrate ratio. Discriminates biogenic NOM from concentrated kraft lignin.
@@ -103,7 +103,7 @@ def render_thermal_studio(T: dict, lang: str):
 
 ---
 
-### 🔥 Thermogravimetry (TGA) & Derivative (DTG, $-dm/dT$):
+### Thermogravimetry (TGA) & Derivative (DTG, $-dm/dT$):
 Decomposition is separated into 4 kinetic temperature zones:
 1. **Zone I ($T < 150^\circ\text{C}$):** Moisture desorption & volatile degasification.
 2. **Zone II ($150–350^\circ\text{C}$):** Hemicellulose, aliphatic scission & $\beta$-O-4 cleavage ($\Delta m_{\text{aliph}}$).
@@ -370,7 +370,7 @@ Decomposition is separated into 4 kinetic temperature zones:
                         )
                         st_plotly(fig_bar, filename=f"pygcms_top_monomers_{active_s_id}", lang=lang)
 
-                with st.expander(f"📋 {T[lang]['thermal_peaks_hdr']} ({len(py_data.peaks)} пиков)", expanded=False):
+                with st.expander(f"{T[lang]['thermal_peaks_hdr']} ({len(py_data.peaks)} пиков)", expanded=False):
                     if py_data.peaks:
                         peaks_table = []
                         for p in py_data.peaks:
@@ -604,7 +604,7 @@ Decomposition is separated into 4 kinetic temperature zones:
                     text="Sample_ID" if "Sample_ID" in df_plot.columns else None,
                     size="_size",
                     color="Class_Target" if "Class_Target" in df_plot.columns else None,
-                    color_continuous_scale="Reds",
+                    color_continuous_scale="Viridis",
                     title="Thermal Stability (TI) vs Lignin/Carbohydrate Ratio (L/C)" if lang == "en" else "Термический индекс (TI) vs Лигнин/Углеводы (L/C)",
                     labels={
                         tga_col: "Thermal Index TI (Zone III / Zone II)",

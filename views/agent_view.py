@@ -143,32 +143,9 @@ def _get_active_fticr_data(selected_name: Optional[str] = None) -> Optional[Dict
 
 
 def render_chemo_agent_sidebar(T: Dict[str, Any], lang: str = "ru"):
-    """Renders ChemoAgent status and launch trigger in the sidebar."""
+    """Open the assistant from the sidebar."""
     try:
-        provider_code, active_key, model, temp, *extra = _get_active_ai_config()
-        has_key = bool(active_key)
-        usage = chemo_agent.get_daily_usage(100)
-        used_count = usage["count"]
-        limit = usage["limit"]
-        is_exhausted = used_count >= limit
-
-        st.markdown("---")
-        
-        # Header with status indicator
-        col_t, col_s = st.columns([1.8, 1.4])
-        with col_t:
-            st.markdown("**🤖 Chemo Agent**")
-        with col_s:
-            if not has_key:
-                st.markdown('<span style="color:#94a3b8; font-size:12px; font-weight:700;">⚪ No Key</span>', unsafe_allow_html=True)
-            elif is_exhausted:
-                st.markdown(f'<span style="color:#f43f5e; font-size:12px; font-weight:700;" title="Лимит исчерпан">🔴 {used_count}/{limit}</span>', unsafe_allow_html=True)
-            else:
-                st.markdown(f'<span style="color:#10b981; font-size:12px; font-weight:700;" title="Встроенный AI">🟢 {used_count}/{limit}</span>', unsafe_allow_html=True)
-
-        st.caption("Встроенный ИИ" if lang == "ru" else "Built-in AI")
-
-        btn_label = "💬 Открыть Chemo Agent" if lang == "ru" else "💬 Open Chemo Agent"
+        btn_label = "Помощник Chemo Agent" if lang == "ru" else "Chemo Agent"
         if hasattr(st, "dialog"):
             if st.button(btn_label, key="btn_open_agent_dialog", use_container_width=True):
                 _show_agent_dialog(T, lang)
@@ -176,11 +153,11 @@ def render_chemo_agent_sidebar(T: Dict[str, Any], lang: str = "ru"):
             with st.expander(btn_label, expanded=False):
                 _render_agent_content(T, lang, is_dialog=False)
     except Exception as exc:
-        st.caption(f"🤖 Chemo Agent: {exc}")
+        st.caption(f"Chemo Agent: {exc}")
 
 
 if hasattr(st, "dialog"):
-    @st.dialog("🤖 Chemo Agent", width="large")
+    @st.dialog("Chemo Agent", width="large")
     def _show_agent_dialog(T: Dict[str, Any], lang: str = "ru"):
         _render_agent_content(T, lang, is_dialog=True)
 else:
@@ -224,15 +201,15 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
         if active_key:
             st.markdown(
                 '<div style="background: rgba(16, 185, 129, 0.1); border-left: 3px solid #10b981; padding: 6px 12px; border-radius: 4px; font-size: 13px;">'
-                '🟢 <b>Chemo Agent активен</b>'
+                '<b>Chemo Agent активен</b>'
                 '</div>' if lang == "ru" else
                 '<div style="background: rgba(16, 185, 129, 0.1); border-left: 3px solid #10b981; padding: 6px 12px; border-radius: 4px; font-size: 13px;">'
-                '🟢 <b>Chemo Agent active</b>'
+                '<b>Chemo Agent active</b>'
                 '</div>',
                 unsafe_allow_html=True,
             )
         else:
-            st.error("⚠️ Сервис ИИ временно недоступен. Обратитесь к администратору платформы." if lang == "ru" else "⚠️ AI service is currently unavailable. Please contact the platform administrator.")
+            st.error("Сервис ИИ временно недоступен. Обратитесь к администратору платформы." if lang == "ru" else "AI service is currently unavailable. Please contact the platform administrator.")
     with col_stat2:
         badge_color = "#f43f5e" if is_exhausted else ("#f59e0b" if used_count > 80 else "#10b981")
         st.markdown(
@@ -247,9 +224,9 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
 
     if is_exhausted:
         st.error(
-            "⚠️ Достигнут суточный лимит запросов. Лимит автоматически сбросится в 00:00 UTC."
+            "Достигнут суточный лимит запросов. Лимит автоматически сбросится в 00:00 UTC."
             if lang == "ru" else
-            "⚠️ Daily query quota reached. Quota will automatically reset at 00:00 UTC."
+            "Daily query quota reached. Quota will automatically reset at 00:00 UTC."
         )
 
     # 3. Spectrum Selection & Quick Action: Load Selected Sample into Agent Context
@@ -287,7 +264,7 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
                 )
             with col_act2:
                 btn_cross_modal = st.button(
-                    "🧬 Кросс-модальный синтез" if lang == "ru" else "🧬 Multi-Modal Synthesis",
+                    "Кросс-модальный синтез" if lang == "ru" else "Multi-Modal Synthesis",
                     key="btn_agent_cross_modal",
                     disabled=(active_data is None or not bool(active_key) or is_exhausted),
                     use_container_width=True,
@@ -296,7 +273,7 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
                 )
             with col_act3:
                 btn_analyze_sample = st.button(
-                    "🔬 FT-ICR анализ" if lang == "ru" else "🔬 FT-ICR Analysis",
+                    "FT-ICR анализ" if lang == "ru" else "FT-ICR Analysis",
                     key="btn_agent_analyze_sample_mm",
                     disabled=(active_data is None or not bool(active_key) or is_exhausted),
                     use_container_width=True,
@@ -304,7 +281,7 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
                     help="Сформировать экспертное биогеохимическое заключение строго по FT-ICR MS" if lang == "ru" else "Generate single-spectrum FT-ICR MS interpretation",
                 )
             with col_act4:
-                if st.button("🧹 Очистить" if lang == "ru" else "🧹 Clear", key="btn_agent_clear_chat_mm", use_container_width=True, help="Очистить историю сообщений"):
+                if st.button("Очистить" if lang == "ru" else "Clear", key="btn_agent_clear_chat_mm", use_container_width=True, help="Очистить историю сообщений"):
                     st.session_state["chemo_agent_messages"] = [
                         {"role": "assistant", "content": "История очищена. Задайте новый вопрос или выберите образец для анализа." if lang == "ru" else "Chat history cleared. Ask a question or select a sample."}
                     ]
@@ -322,7 +299,7 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
                 )
             with col_act2:
                 btn_analyze_sample = st.button(
-                    "🔬 Отправить в ИИ" if lang == "ru" else "🔬 Send to AI",
+                    "Отправить в ИИ" if lang == "ru" else "Send to AI",
                     key="btn_agent_analyze_sample_sm",
                     disabled=(active_data is None or not bool(active_key) or is_exhausted),
                     use_container_width=True,
@@ -330,7 +307,7 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
                     help="Сформировать экспертное биогеохимическое заключение для выбранного спектра" if lang == "ru" else "Generate biogeochemical expert interpretation for selected spectrum",
                 )
             with col_act3:
-                if st.button("🧹 Очистить" if lang == "ru" else "🧹 Clear", key="btn_agent_clear_chat_sm", use_container_width=True, help="Очистить историю сообщений"):
+                if st.button("Очистить" if lang == "ru" else "Clear", key="btn_agent_clear_chat_sm", use_container_width=True, help="Очистить историю сообщений"):
                     st.session_state["chemo_agent_messages"] = [
                         {"role": "assistant", "content": "История очищена. Задайте новый вопрос или выберите образец для анализа." if lang == "ru" else "Chat history cleared. Ask a question or select a sample."}
                     ]
@@ -347,55 +324,55 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
             if "fticr" in active_mods:
                 n_p = active_data.get("fticr", {}).get("n_peaks", 0)
                 lbl = "формул" if active_data.get("fticr", {}).get("has_formulas") else "пиков"
-                pills.append(f"<span class='chemo-mod-pill active'>🔬 FT-ICR ({n_p:,} {lbl})</span>")
+                pills.append(f"<span class='chemo-mod-pill active'>FT-ICR ({n_p:,} {lbl})</span>")
             else:
-                pills.append("<span class='chemo-mod-pill inactive'>🔬 FT-ICR</span>")
+                pills.append("<span class='chemo-mod-pill inactive'>FT-ICR</span>")
 
             # 2. EEM
             if "eem" in active_mods:
                 suva = active_data.get("eem", {}).get("suva254")
                 v_str = f"SUVA {suva}" if suva else "OK"
-                pills.append(f"<span class='chemo-mod-pill active'>💡 EEM ({v_str})</span>")
+                pills.append(f"<span class='chemo-mod-pill active'>EEM ({v_str})</span>")
             else:
-                pills.append("<span class='chemo-mod-pill inactive'>💡 EEM</span>")
+                pills.append("<span class='chemo-mod-pill inactive'>EEM</span>")
 
             # 3. NMR
             if "nmr" in active_mods:
                 fa = active_data.get("nmr", {}).get("fa")
                 v_str = f"fa {fa}" if fa else "OK"
-                pills.append(f"<span class='chemo-mod-pill active'>🧪 ЯМР 13C ({v_str})</span>")
+                pills.append(f"<span class='chemo-mod-pill active'>ЯМР 13C ({v_str})</span>")
             else:
-                pills.append("<span class='chemo-mod-pill inactive'>🧪 ЯМР 13C</span>")
+                pills.append("<span class='chemo-mod-pill inactive'>ЯМР 13C</span>")
 
             # 4. FTIR
             if "ftir" in active_mods:
                 lig = active_data.get("ftir", {}).get("lignin_idx")
                 v_str = f"Лигнин {lig}" if lig else "OK"
-                pills.append(f"<span class='chemo-mod-pill active'>📈 FTIR ({v_str})</span>")
+                pills.append(f"<span class='chemo-mod-pill active'>FTIR ({v_str})</span>")
             else:
-                pills.append("<span class='chemo-mod-pill inactive'>📈 FTIR</span>")
+                pills.append("<span class='chemo-mod-pill inactive'>FTIR</span>")
 
             # 5. SEC
             if "sec" in active_mods:
                 mw = active_data.get("sec", {}).get("mw")
                 v_str = f"Mw {mw:.0f} Da" if mw else "OK"
-                pills.append(f"<span class='chemo-mod-pill active'>📏 SEC ({v_str})</span>")
+                pills.append(f"<span class='chemo-mod-pill active'>SEC ({v_str})</span>")
             else:
-                pills.append("<span class='chemo-mod-pill inactive'>📏 SEC</span>")
+                pills.append("<span class='chemo-mod-pill inactive'>SEC</span>")
 
             # 6. Thermal
             if "thermal" in active_mods:
-                pills.append("<span class='chemo-mod-pill active'>🔥 Термо (Py-GC)</span>")
+                pills.append("<span class='chemo-mod-pill active'>Термо (Py-GC)</span>")
             else:
-                pills.append("<span class='chemo-mod-pill inactive'>🔥 Термо</span>")
+                pills.append("<span class='chemo-mod-pill inactive'>Термо</span>")
 
             # 7. Elemental
             if "elemental" in active_mods:
                 c_n = active_data.get("elemental", {}).get("c_n")
                 v_str = f"C/N {c_n}" if c_n else "OK"
-                pills.append(f"<span class='chemo-mod-pill active'>⚗️ CHNS-O ({v_str})</span>")
+                pills.append(f"<span class='chemo-mod-pill active'>CHNS-O ({v_str})</span>")
             else:
-                pills.append("<span class='chemo-mod-pill inactive'>⚗️ CHNS-O</span>")
+                pills.append("<span class='chemo-mod-pill inactive'>CHNS-O</span>")
 
             st.markdown(f"<div class='chemo-mod-ribbon'>{' '.join(pills)}</div>", unsafe_allow_html=True)
             if not has_multimodal:
@@ -412,7 +389,7 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
         with col_act1:
             st.caption("ℹ️ Спектры FT-ICR еще не загружены. Загрузите файлы в студии FT-ICR MS." if lang == "ru" else "ℹ️ No FT-ICR spectra loaded yet. Upload data in FT-ICR MS Studio.")
         with col_act3:
-            if st.button("🧹 Очистить" if lang == "ru" else "🧹 Clear", key="btn_agent_clear_chat_none", use_container_width=True):
+            if st.button("Очистить" if lang == "ru" else "Clear", key="btn_agent_clear_chat_none", use_container_width=True):
                 st.session_state["chemo_agent_messages"] = [
                     {"role": "assistant", "content": "История очищена. Задайте новый вопрос или выберите образец для анализа." if lang == "ru" else "Chat history cleared. Ask a question or select a sample."}
                 ]
@@ -431,7 +408,7 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
     is_triggered = (btn_cross_modal or btn_analyze_sample) and bool(active_data)
     if is_triggered:
         if is_exhausted:
-            st.error("⚠️ Достигнут суточный лимит в 100 запросов. Сброс в 00:00 UTC." if lang == "ru" else "⚠️ Daily limit of 100 queries reached. Resets at midnight.")
+            st.error("Достигнут суточный лимит в 100 запросов. Сброс в 00:00 UTC." if lang == "ru" else "Daily limit of 100 queries reached. Resets at midnight.")
             st.stop()
         if not _check_debounce_allowed():
             st.warning("Пожалуйста, подождите 2 секунды перед следующим запросом." if lang == "ru" else "Please wait 2 seconds between queries.")
@@ -446,9 +423,9 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
             )
             mod_names = [m.upper() for m in active_mods]
             short_display = (
-                f"🧬 **Кросс-модальный синтез:** `{active_data['name']}` ({len(active_mods)} метода: {', '.join(mod_names)})"
+                f"**Кросс-модальный синтез:** `{active_data['name']}` ({len(active_mods)} метода: {', '.join(mod_names)})"
                 if lang == "ru"
-                else f"🧬 **Multi-Modal Synthesis:** `{active_data['name']}` ({len(active_mods)} modalities: {', '.join(mod_names)})"
+                else f"**Multi-Modal Synthesis:** `{active_data['name']}` ({len(active_mods)} modalities: {', '.join(mod_names)})"
             )
         else:
             prompt_text = chemo_agent.build_sample_analysis_prompt(
@@ -456,7 +433,7 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
                 sample_data=active_data,
                 lang=lang,
             )
-            short_display = f"🔬 **Экспертный анализ образца:** `{active_data['name']}`" if lang == "ru" else f"🔬 **Expert sample analysis:** `{active_data['name']}`"
+            short_display = f"**Экспертный анализ образца:** `{active_data['name']}`" if lang == "ru" else f"**Expert sample analysis:** `{active_data['name']}`"
 
         st.session_state["chemo_agent_messages"].append({
             "role": "user",
@@ -503,9 +480,9 @@ def _render_agent_content(T: Dict[str, Any], lang: str = "ru", is_dialog: bool =
     )
     if user_prompt:
         if not active_key:
-            st.error("⚠️ Сервис ИИ временно недоступен. Обратитесь к администратору платформы." if lang == "ru" else "⚠️ AI service is currently unavailable. Please contact the platform administrator.")
+            st.error("Сервис ИИ временно недоступен. Обратитесь к администратору платформы." if lang == "ru" else "AI service is currently unavailable. Please contact the platform administrator.")
         elif is_exhausted:
-            st.error("⚠️ Достигнут суточный лимит запросов. Лимит автоматически сбросится в 00:00 UTC." if lang == "ru" else "⚠️ Daily query quota reached. Quota will automatically reset at 00:00 UTC.")
+            st.error("Достигнут суточный лимит запросов. Лимит автоматически сбросится в 00:00 UTC." if lang == "ru" else "Daily query quota reached. Quota will automatically reset at 00:00 UTC.")
         elif not _check_debounce_allowed():
             st.warning("Пожалуйста, подождите 2 секунды перед следующим запросом." if lang == "ru" else "Please wait 2 seconds between queries.")
         else:
@@ -564,7 +541,7 @@ def render_sample_ai_card(sample_name: str, sample_data: Dict[str, Any], lang: s
     is_exhausted = used_count >= limit
     cache_key = f"ai_summary_{sample_name}"
 
-    st.markdown("### 🤖 Chemo Agent" if lang == "ru" else "### 🤖 Chemo Agent")
+    st.markdown("### Chemo Agent" if lang == "ru" else "### Chemo Agent")
     
     col_info, col_btn = st.columns([3.0, 1.2])
     with col_info:
@@ -575,7 +552,7 @@ def render_sample_ai_card(sample_name: str, sample_data: Dict[str, Any], lang: s
         )
     with col_btn:
         run_btn = st.button(
-            "⚡ Сгенерировать анализ" if lang == "ru" else "⚡ Generate Analysis",
+            "Сгенерировать анализ" if lang == "ru" else "Generate Analysis",
             key=f"btn_run_ai_{sample_name}",
             disabled=is_exhausted,
             use_container_width=True,
@@ -584,7 +561,7 @@ def render_sample_ai_card(sample_name: str, sample_data: Dict[str, Any], lang: s
 
     if run_btn:
         if is_exhausted:
-            st.error("⚠️ Достигнут суточный лимит в 100 запросов. Сброс в 00:00 UTC." if lang == "ru" else "⚠️ Daily limit of 100 queries reached. Resets at midnight.")
+            st.error("Достигнут суточный лимит в 100 запросов. Сброс в 00:00 UTC." if lang == "ru" else "Daily limit of 100 queries reached. Resets at midnight.")
             return
 
         if not _check_debounce_allowed():

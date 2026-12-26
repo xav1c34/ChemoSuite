@@ -4,6 +4,8 @@ views/fticr_view.py — FT-ICR Ultra-High Resolution Mass Spectrometry Studio.
 
 import os
 import io
+from pathlib import Path
+from html import escape
 import urllib.parse
 from typing import Optional, Dict, Any
 import numpy as np
@@ -15,7 +17,7 @@ import plotly.express as px
 import streamlit as st
 
 from views.common import (
-    st_df, st_plotly, get_plot_download_buttons, ensure_sample_peaks,
+    st_df, st_plotly, st_scientific_pyplot, get_plot_download_buttons, ensure_sample_peaks,
     LOCAL_MODE, storage_path, remove_stored_file, safe_spectrum_name,
 )
 
@@ -250,7 +252,7 @@ def render_fticr_studio(T: dict, lang: str):
         total_in_db = len(st.session_state.get("spectra_db", {}))
         if total_in_db > 0:
             with st.expander(
-                f"💾 {'Спектры в памяти сессии' if lang == 'ru' else 'Spectra in Session'}: **{total_in_db}**",
+                f"{'Спектры в памяти сессии' if lang == 'ru' else 'Spectra in Session'}: **{total_in_db}**",
                 expanded=True
             ):
                 st.caption(
@@ -263,10 +265,10 @@ def render_fticr_studio(T: dict, lang: str):
                     with c_col1:
                         p_len = len(s_obj["parsed_peaks"]) if (s_obj.get("parsed_peaks") is not None and not s_obj["parsed_peaks"].empty) else "—"
                         has_form = "🧪" if (s_obj.get("assigned_df") is not None and not s_obj["assigned_df"].empty) else ""
-                        is_cur = "👉 " if s_name == st.session_state.get("active_spectrum_selector") else ""
+                        is_cur = "› " if s_name == st.session_state.get("active_spectrum_selector") else ""
                         st.markdown(f"**{is_cur}`{s_name}`** ({p_len} {has_form})")
                     with c_col2:
-                        if st.button("🗑️", key=f"del_quick_{s_name}", help="Удалить" if lang == "ru" else "Delete"):
+                        if st.button(":material/delete:", key=f"del_quick_{s_name}", help="Удалить" if lang == "ru" else "Delete"):
                             remove_stored_file(s_obj.get("raw_path"))
                             del st.session_state["spectra_db"][s_name]
                             if st.session_state.get("active_spectrum_selector") == s_name:
@@ -487,9 +489,31 @@ def render_fticr_studio(T: dict, lang: str):
                     current_sample["parsed_peaks"] = None
         else:
             active_spectrum_name, current_sample = None, None
-            st.info(T[lang]["no_spectra_info"])
 
     st.title(T[lang]["title"])
+    if current_sample is None:
+        ru = lang == "ru"
+        st.write("Загрузите спектр в боковой панели или откройте экспериментальный пример для обработки пиков и определения молекулярных формул."
+                 if ru else "Upload a spectrum in the sidebar or open the experimental example to inspect peaks and assign molecular formulas.")
+        demo = Path(__file__).resolve().parents[1] / "demo_data" / "fticr_ms" / "sample_A_full.csv"
+        if not demo.is_file():
+            return
+        peaks = pd.read_csv(demo)
+        st.subheader("Экспериментальный спектр" if ru else "Experimental spectrum")
+        count = len(peaks)
+        st.caption(f"{demo.name} · {count:,} {'пиков' if ru else 'peaks'} · m/z {peaks.mass.min():.2f} – {peaks.mass.max():.2f}")
+        fig = go.Figure(go.Bar(x=peaks.mass, y=100 * peaks.intensity / peaks.intensity.max(),
+                               width=0.55, marker_color="#71b8dc", hovertemplate="m/z %{x:.5f}<br>%{y:.2f}%<extra></extra>"))
+        fig.update_layout(height=300, margin=dict(t=10, b=40, l=55, r=16), xaxis_title="m/z",
+                          yaxis_title="Отн. интенсивность, %" if ru else "Relative intensity, %")
+        st_plotly(fig, filename="sample_A_full", lang=lang, config={"displayModeBar": False})
+        if st.button("Открыть пример" if ru else "Open example", type="primary", key="open_fticr_example"):
+            sample = {"file_bytes": demo.read_bytes(), "assigned_df": None}
+            ensure_sample_peaks(sample)
+            st.session_state["spectra_db"][demo.name] = sample
+            st.session_state["active_spectrum_selector"] = demo.name
+            st.rerun()
+        return
 
     if active_spectrum_name and current_sample:
         p_count = len(current_sample["parsed_peaks"]) if (current_sample.get("parsed_peaks") is not None and not current_sample["parsed_peaks"].empty) else 0
@@ -498,13 +522,13 @@ def render_fticr_studio(T: dict, lang: str):
         is_recal = current_sample.get("is_recalibrated", False)
 
         recal_chip = f'<span class="sample-chip green">✓ {"Рекалиброван" if lang == "ru" else "Recalibrated"}</span>' if is_recal else ""
-        assign_chip = f'<span class="sample-chip green">🧬 {as_count:,} {"формул" if lang == "ru" else "formulas"} ({(as_count/p_count*100):.1f}%)</span>' if (as_count > 0 and p_count > 0) else f'<span class="sample-chip orange">⚠️ {"Формулы не приписаны" if lang == "ru" else "Formulas not assigned"}</span>'
+        assign_chip = f'<span class="sample-chip green">{as_count:,} {"формул" if lang == "ru" else "formulas"} ({(as_count/p_count*100):.1f}%)</span>' if (as_count > 0 and p_count > 0) else f'<span class="sample-chip orange">{"Формулы не приписаны" if lang == "ru" else "Formulas not assigned"}</span>'
 
         sample_tb_html = (
             f'<div class="sample-toolbar">'
-            f'<div><span style="font-size: 13.5px; font-weight: 600; color: #1c2833;">📁 {active_spectrum_name}</span></div>'
+            f'<div><span style="font-size: 13.5px; font-weight: 600; ">{escape(active_spectrum_name)}</span></div>'
             f'<div style="display: flex; gap: 6px; flex-wrap: wrap;">'
-            f'<span class="sample-chip">📊 {p_count:,} {"пиков" if lang == "ru" else "peaks"}</span>'
+            f'<span class="sample-chip">{p_count:,} {"пиков" if lang == "ru" else "peaks"}</span>'
             f'{recal_chip}'
             f'{assign_chip}'
             f'</div>'
@@ -595,7 +619,7 @@ def render_fticr_studio(T: dict, lang: str):
                 ax2.scatter(calib_df["m_exp"], residual_ppm, color="#2CA02C", s=30, label=T[lang]["recal_scatter_after"])
                 ax2.axhline(0, color="black", linewidth=0.8); ax2.set_xlabel("m/z"); ax2.set_ylabel(T[lang]["res_ppm_axis"]); ax2.set_title(T[lang]["recal_title_after"]); ax2.grid(True, alpha=0.3)
                 plt.tight_layout()
-                st.pyplot(fig_rec)
+                st_scientific_pyplot(fig_rec)
                 get_plot_download_buttons(fig_rec, f"recalibration_{active_spectrum_name}", lang)
                 plt.close(fig_rec)
 
@@ -686,7 +710,7 @@ def render_fticr_studio(T: dict, lang: str):
                 with col_dl_f2:
                     if OPEN_FORMATS_AVAILABLE and export_mztab_m is not None:
                         mztab_str = export_mztab_m(assigned_data, sample_id=active_spectrum_name)
-                        st.download_button(label="📥 Экспериментальный экспорт mzTab-M / Experimental mzTab-M export", data=mztab_str.encode("utf-8"),
+                        st.download_button(label="Экспериментальный экспорт mzTab-M / Experimental mzTab-M export", data=mztab_str.encode("utf-8"),
                                            file_name=f"{active_spectrum_name}.mzTab", mime="text/plain", key=f"dl_mztab_{active_spectrum_name}")
 
                 if CHEMO_PUBCHEM_AVAILABLE:
@@ -765,7 +789,7 @@ def render_fticr_studio(T: dict, lang: str):
                 col_vm1, col_vm2 = st.columns([1, 1])
                 with col_vm1:
                     vk_view_mode = st.radio(
-                        "📊 " + ("Режим визуализации формул:" if lang == "ru" else "Formula Visualization Mode:"),
+                        ("Режим визуализации формул:" if lang == "ru" else "Formula Visualization Mode:"),
                         [
                             "Точечная диаграмма (Scatter)" if lang == "ru" else "Scatter Points",
                             "Тепловая карта плотности (2D Heatmap)" if lang == "ru" else "2D Density Heatmap",
@@ -775,13 +799,13 @@ def render_fticr_studio(T: dict, lang: str):
                     )
                 with col_vm2:
                     show_bioclasses = st.checkbox(
-                        "📐 " + ("Отображать границы хемотипов" if lang == "ru" else "Display Chemotype Boundaries"),
+                        ("Отображать границы хемотипов" if lang == "ru" else "Display Chemotype Boundaries"),
                         value=True,
                         key=f"vk_bio_{active_spectrum_name}"
                     )
                     if show_bioclasses:
                         chemotype_choice = st.radio(
-                            "🔬 " + ("Способ хемотипирования:" if lang == "ru" else "Chemotyping Method:"),
+                            ("Способ хемотипирования:" if lang == "ru" else "Chemotyping Method:"),
                             [
                                 "Классический VK-20 (D1–D20)" if lang == "ru" else "Classical VK-20 (D1–D20)",
                                 "Современный биогеохимический (Minor et al. 2014)" if lang == "ru" else "Modern Biogeochemical (Minor et al. 2014)",
@@ -834,7 +858,7 @@ def render_fticr_studio(T: dict, lang: str):
                     c_hm1, c_hm2, c_hm3, c_hm4 = st.columns([1, 1, 1, 1])
                     with c_hm1:
                         hm_metric = st.selectbox(
-                            "⚖️ " + ("Базис плотности:" if lang == "ru" else "Density Metric:"),
+                            ("Базис плотности:" if lang == "ru" else "Density Metric:"),
                             [
                                 "По числу формул (Formula Count)" if lang == "ru" else "Formula Count",
                                 "Взвешенная по интенсивности (Intensity-weighted)" if lang == "ru" else "Intensity-weighted",
@@ -843,7 +867,7 @@ def render_fticr_studio(T: dict, lang: str):
                         )
                     with c_hm2:
                         hm_style = st.selectbox(
-                            "🌐 " + ("Стиль округлости:" if lang == "ru" else "Smooth Style:"),
+                            ("Стиль округлости:" if lang == "ru" else "Smooth Style:"),
                             [
                                 "Округлое гауссово свечение (Gaussian Glow)" if lang == "ru" else "Gaussian Glow (Smooth)",
                                 "Округлые изолинии (Smoothed Contours)" if lang == "ru" else "Smoothed Contours",
@@ -852,7 +876,7 @@ def render_fticr_studio(T: dict, lang: str):
                         )
                     with c_hm3:
                         hm_cmap = st.selectbox(
-                            "🎨 " + ("Цветовая шкала:" if lang == "ru" else "Colormap:"),
+                            ("Цветовая шкала:" if lang == "ru" else "Colormap:"),
                             ["Turbo", "Spectral_r", "Plasma", "RdYlBu_r", "YlOrRd", "Hot", "Viridis", "Inferno"],
                             index=0,
                             key=f"vk_hm_cmap_{active_spectrum_name}"
@@ -867,13 +891,13 @@ def render_fticr_studio(T: dict, lang: str):
                     c_opt_pts1, c_opt_pts2 = st.columns([1, 1])
                     with c_opt_pts1:
                         show_hm_points = st.checkbox(
-                            "📍 " + ("Отображать точки формул поверх свечения (как на скрине)" if lang == "ru" else "Show formula points over glow (as in screenshot)"),
+                            ("Отображать точки формул поверх свечения (как на скрине)" if lang == "ru" else "Show formula points over glow (as in screenshot)"),
                             value=True,
                             key=f"vk_hm_pts_{active_spectrum_name}"
                         )
                     with c_opt_pts2:
                         hm_opacity = st.slider(
-                            "👁️ " + ("Непрозрачность тепловой карты:" if lang == "ru" else "Heatmap Opacity:"),
+                            ("Непрозрачность тепловой карты:" if lang == "ru" else "Heatmap Opacity:"),
                             min_value=0.30, max_value=1.00, value=0.88, step=0.05,
                             key=f"vk_hm_opacity_{active_spectrum_name}"
                         )
@@ -970,10 +994,10 @@ def render_fticr_studio(T: dict, lang: str):
                         peak_val = raw_z[max_idx]
                         peak_chemotype = classify_classical_vk20(pd.Series({"O/C": peak_oc, "H/C": peak_hc}), lang=lang) if is_classical else "Классифицировано"
                         st.caption(
-                            f"🔥 **Эпицентр максимальной концентрации (Hotspot):** O/C = {peak_oc:.2f}, H/C = {peak_hc:.2f} "
+                            f"**Эпицентр максимальной концентрации (Hotspot):** O/C = {peak_oc:.2f}, H/C = {peak_hc:.2f} "
                             f"| **Макс. значение ({cb_title}):** {peak_val:.1f} | **Локальный хемотип:** {peak_chemotype} | Всего формул: {len(sub_valid):,}"
                             if lang == "ru" else
-                            f"🔥 **Maximum Density Hotspot:** O/C = {peak_oc:.2f}, H/C = {peak_hc:.2f} "
+                            f"**Maximum Density Hotspot:** O/C = {peak_oc:.2f}, H/C = {peak_hc:.2f} "
                             f"| **Peak ({cb_title}):** {peak_val:.1f} | **Local Chemotype:** {peak_chemotype} | Total formulas: {len(sub_valid):,}"
                         )
 
@@ -1006,7 +1030,7 @@ def render_fticr_studio(T: dict, lang: str):
                 with col_sch1:
                     default_scheme_idx = 0 if is_classical else 1
                     class_scheme_choice = st.selectbox(
-                        "📚 Схема классификации формул (Лабораторные стандарты):" if lang == "ru" else "📚 Classification Scheme (Lab Standards):",
+                        "Схема классификации формул (Лабораторные стандарты):" if lang == "ru" else "Classification Scheme (Lab Standards):",
                         [
                             "Классическая сетка VK-20 (D1–D20)" if lang == "ru" else "Classical VK-20 grid (D1–D20)",
                             "Perminova (2019) [Pure & Appl. Chem. 91(5)]",
@@ -1046,12 +1070,12 @@ def render_fticr_studio(T: dict, lang: str):
                 # Блок дескриптора CRAM по Hertkorn et al. (2006)
                 cram_info = get_cram_metrics(assigned_data)
                 st.info(
-                    f"🧬 **CRAM (Carboxylic-Rich Alicyclic Molecules)** по Hertkorn et al. (2006): "
+                    f"**CRAM (Carboxylic-Rich Alicyclic Molecules)** по Hertkorn et al. (2006): "
                     f"**{cram_info['CRAM_pct']:.1f}%** по числу формул ({cram_info['CRAM_count']} шт.) | "
                     f"**{cram_info['CRAM_weight_pct']:.1f}%** взвешено по интенсивности пиков. "
                     f"*(Критерии: 0.30 ≤ DBE/C ≤ 0.68, 0.20 ≤ DBE/H ≤ 0.95, 0.77 ≤ DBE/O ≤ 1.75, AI < 0.50)*"
                     if lang == "ru" else
-                    f"🧬 **CRAM (Carboxylic-Rich Alicyclic Molecules)** per Hertkorn et al. (2006): "
+                    f"**CRAM (Carboxylic-Rich Alicyclic Molecules)** per Hertkorn et al. (2006): "
                     f"**{cram_info['CRAM_pct']:.1f}%** of formulas ({cram_info['CRAM_count']} formulas) | "
                     f"**{cram_info['CRAM_weight_pct']:.1f}%** intensity-weighted. "
                     f"*(Criteria: 0.30 ≤ DBE/C ≤ 0.68, 0.20 ≤ DBE/H ≤ 0.95, 0.77 ≤ DBE/O ≤ 1.75, AI < 0.50)*"
@@ -1091,7 +1115,7 @@ def render_fticr_studio(T: dict, lang: str):
                         with v_col_btn:
                             st.write("")
                             st.write("")
-                            find_vk_clicked = st.button("🔍 " + T[lang]["pubchem_search_btn"].split()[-1], key=f"btn_vk_f_{active_spectrum_name}")
+                            find_vk_clicked = st.button(T[lang]["pubchem_search_btn"].split()[-1], key=f"btn_vk_f_{active_spectrum_name}")
 
                         last_vk_f = st.session_state.get(f"vk_last_f_{active_spectrum_name}")
                         if find_vk_clicked or (sel_vk_f and sel_vk_f != last_vk_f):
@@ -1235,13 +1259,13 @@ def render_fticr_studio(T: dict, lang: str):
 
             plt.colorbar(im, ax=ax_hm, pad=0.02)
             plt.tight_layout()
-            st.pyplot(fig_hm)
+            st_scientific_pyplot(fig_hm)
             get_plot_download_buttons(fig_hm, f"vk20_heatmap_{active_spectrum_name}", lang)
             plt.close(fig_hm)
 
             st_df(feat_df)
             st.download_button(label=T[lang]["vk20_dl_csv"], data=feat_df.to_csv(index=False).encode("utf-8"), file_name=f"{active_spectrum_name}_vk20.csv", mime="text/csv", key=f"dl_vk20_{active_spectrum_name}")
-            with st.expander("📖 " + ("Химическая интерпретация 20 ячеек Ван-Кревелена (Perminova I.V., 2019)" if lang == "ru" else "Chemical Interpretation of 20 VK Cells (Perminova 2019)"), expanded=False):
+            with st.expander(("Химическая интерпретация 20 ячеек Ван-Кревелена (Perminova I.V., 2019)" if lang == "ru" else "Chemical Interpretation of 20 VK Cells (Perminova 2019)"), expanded=False):
                 st.caption("Каждому квадрату сетки Ван-Кревелена соответствует определенный биогеохимический класс макромолекул (Perminova I.V., Pure Appl. Chem. 2019, 91(5), 851–864):")
                 for _, r_desc in feat_df.iterrows():
                     st.markdown(f"- **{r_desc['Cell']}** ({r_desc['H/C_range']} H/C, {r_desc['O/C_range']} O/C): **{r_desc['Chemical_Class']}** — *{r_desc['Description']}*")
@@ -1258,7 +1282,7 @@ def render_fticr_studio(T: dict, lang: str):
 
         with st.popover("ℹ️ " + ("Руководство: Зачем нужна Алгебра спектров и как её применять" if lang == "ru" else "Guide: Spectrum Algebra & Comparative Analysis"), width="stretch"):
             st.markdown(r"""
-### 🔬 Зачем нужна Алгебра спектров в экологическом анализе?
+### Зачем нужна Алгебра спектров в экологическом анализе?
 
 В масс-спектрометрии ультравысокого разрешения (FT-ICR MS) природных вод (оз. Байкал, притоки) и техногенных загрязнений (шлам-лигнин БЦБК) спектры содержат тысячи индивидуальных пиков. Алгебра спектров позволяет строго математически разделить природный фон и антропогенные маркеры:
 
@@ -1278,12 +1302,12 @@ def render_fticr_studio(T: dict, lang: str):
 
 ---
 
-#### 📐 Параметры и метрики:
+#### Параметры и метрики:
 * **Допуск сопоставления ($\text{ppm}$):** Окно поиска по $m/z$ ($\Delta m = m \cdot \text{ppm} \cdot 10^{-6}$). Для FT-ICR MS стандартно $1.0 - 2.0\text{ ppm}$.
 * **Индекс Жаккара ($J$):** Степень совпадения компонентного состава ($J = \frac{|A \cap B|}{|A \cup B|}$, от 0 до 1).
 * **Косинусное сходство ($\cos \theta$):** Сходство профилей относительных интенсивностей общих пиков.
 """ if lang == "ru" else r"""
-### 🔬 Why Spectrum Algebra Matters in Environmental Analysis?
+### Why Spectrum Algebra Matters in Environmental Analysis?
 
 In high-resolution mass spectrometry of natural waters (Lake Baikal) and industrial impacts (kraft pulp mill sludge lignin), spectra contain thousands of peaks. Spectrum algebra provides rigorous set-theoretic operations to isolate background NOM from anthropogenic tracers:
 
@@ -1303,7 +1327,7 @@ In high-resolution mass spectrometry of natural waters (Lake Baikal) and industr
 
 ---
 
-#### 📐 Metrics & Parameters:
+#### Metrics & Parameters:
 * **Matching Tolerance ($\text{ppm}$):** $m/z$ alignment window (typically $1.0 - 2.0\text{ ppm}$).
 * **Jaccard Similarity ($J$):** Compositional overlap ($J = \frac{|A \cap B|}{|A \cup B|}$).
 * **Cosine Similarity ($\cos \theta$):** Spectral profile intensity vector similarity.
@@ -1575,7 +1599,7 @@ In high-resolution mass spectrometry of natural waters (Lake Baikal) and industr
                     ax_v.axis("off")
                     ax_v.set_title(T[lang]["venn_title"].format(tol=tol_comp), fontsize=12, pad=10)
                     plt.tight_layout()
-                    st.pyplot(fig_v)
+                    st_scientific_pyplot(fig_v)
                     get_plot_download_buttons(fig_v, f"venn_{name_a}_vs_{name_b}", lang)
                     plt.close(fig_v)
 
@@ -1688,7 +1712,7 @@ In high-resolution mass spectrometry of natural waters (Lake Baikal) and industr
                         st_df(pd.DataFrame(pw_summary_rows))
 
                         for p_idx, p_item in enumerate(pw_results, 1):
-                            with st.expander(f"📍 {p_item['path_str']} (Total err: {p_item['cumulative_error_mda']:.2f} mDa)", expanded=(p_idx == 1)):
+                            with st.expander(f"{p_item['path_str']} (Total err: {p_item['cumulative_error_mda']:.2f} mDa)", expanded=(p_idx == 1)):
                                 steps_df = pd.DataFrame(p_item["steps"])
                                 st_df(steps_df)
                     else:
@@ -1812,7 +1836,7 @@ In high-resolution mass spectrometry of natural waters (Lake Baikal) and industr
                     with pd.ExcelWriter(excel_buf, engine="openpyxl") as writer:
                         batch_df.to_excel(writer, index=False, sheet_name="FTICR_Descriptors")
                     st.download_button(
-                        label=T[lang]["batch_desc_dl_excel"] if "batch_desc_dl_excel" in T[lang] else "📊 Скачать Excel (.xlsx)",
+                        label=T[lang]["batch_desc_dl_excel"] if "batch_desc_dl_excel" in T[lang] else "Скачать Excel (.xlsx)",
                         data=excel_buf.getvalue(),
                         file_name="ChemoSuite_Batch_FTICR_Descriptors.xlsx",
                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

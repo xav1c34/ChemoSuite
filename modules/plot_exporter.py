@@ -1,5 +1,5 @@
 """
-modules/plot_exporter.py — Pure-Python, thread-safe PNG (300 DPI) and SVG (Vector)
+modules/plot_exporter.py — Pure-Python, thread-safe PNG (300 DPI) and SVG/PDF (Vector)
 exporter for both Matplotlib and Plotly figures in ChemoSuite.
 """
 
@@ -18,6 +18,8 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle, Rectangle
 import numpy as np
+
+from modules.figure_style import copy_mpl, style_mpl
 
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -1292,7 +1294,11 @@ def plotly_fig_to_matplotlib(fig: Any, style: Optional[Dict[str, Any]] = None) -
 
                 # Adjust bar width for numeric x-coordinates
                 bar_w = group_w
-                if ((is_horiz and y_num) or (not is_horiz and x_num)) and len(np.unique(pos_vals)) > 1:
+                # A peak list may contain almost coincident masses. Honour the
+                # explicit trace width instead of shrinking every bar to that gap.
+                if isinstance(bt.get("width"), (int, float)):
+                    bar_w = bt["width"]
+                elif ((is_horiz and y_num) or (not is_horiz and x_num)) and len(np.unique(pos_vals)) > 1:
                     diffs = np.diff(np.sort(np.unique(pos_vals)))
                     min_step = float(np.min(diffs)) if len(diffs) else 1.0
                     bar_w = min_step * (0.72 / n_bar_traces if is_grouped else 0.72)
@@ -1713,48 +1719,34 @@ def export_figure_bytes(
     style: Optional[Dict[str, Any]] = None,
 ) -> bytes:
     """
-    Export a Matplotlib or Plotly figure to PNG (custom DPI) or Vector SVG bytes,
+    Export a Matplotlib or Plotly figure to PNG (custom DPI) or SVG or PDF bytes,
     applying optional ExportStyle overrides (background, peak color, labels, legend, grid).
     """
     fmt_norm = fmt.strip().lower()
-    if fmt_norm not in ("png", "svg"):
-        raise ValueError(f"Unsupported export format '{fmt}'. Expected 'png' or 'svg'.")
+    if fmt_norm not in ("png", "svg", "pdf"):
+        raise ValueError(f"Unsupported export format '{fmt}'. Expected 'png', 'svg' or 'pdf'.")
 
-    style = style or {}
-    buf = io.BytesIO()
+    style = dict(style or {})
+    mode = style.get("plot_mode")
+    if mode and style.get("theme", "auto") == "auto":
+        style["theme"] = "light" if mode == "publication" else "dark"
     if hasattr(fig, "savefig"):
-        transparent = _apply_style_to_matplotlib(fig, style)
-        save_kwargs: Dict[str, Any] = {
-            "format": fmt_norm,
-            "bbox_inches": "tight",
-            "transparent": transparent,
-        }
-        if fmt_norm == "png":
-            save_kwargs["dpi"] = dpi
-        if not transparent:
-            try:
-                facecolor = fig.get_facecolor()
-                if facecolor is not None:
-                    save_kwargs["facecolor"] = facecolor
-            except Exception:
-                pass
-        fig.savefig(buf, **save_kwargs)
-        return buf.getvalue()
-
-    if isinstance(fig, dict) or hasattr(fig, "to_dict"):
+        mpl_fig = copy_mpl(fig)
+        transparent = _apply_style_to_matplotlib(mpl_fig, style)
+    elif isinstance(fig, dict) or hasattr(fig, "to_dict"):
         mpl_fig = plotly_fig_to_matplotlib(fig, style=style)
-        transparent = str(style.get("theme") or "auto").lower() == "transparent" or bool(style.get("transparent", False))
-        save_kwargs = {
-            "format": fmt_norm,
-            "bbox_inches": "tight",
-            "edgecolor": "none",
-            "transparent": transparent,
-        }
-        if not transparent:
-            save_kwargs["facecolor"] = mpl_fig.get_facecolor()
-        if fmt_norm == "png":
-            save_kwargs["dpi"] = dpi
-        mpl_fig.savefig(buf, **save_kwargs)
-        return buf.getvalue()
+        transparent = style.get("theme") == "transparent" or bool(style.get("transparent"))
+    else:
+        raise TypeError(f"Unsupported figure object of type {type(fig).__name__}")
 
-    raise TypeError(f"Unsupported figure object of type {type(fig).__name__}")
+    if mode:
+        style_mpl(mpl_fig, style, exporting=True)
+    fixed_width = mode == "publication" and style.get("width_mm")
+    buf = io.BytesIO()
+    mpl_fig.savefig(
+        buf, format=fmt_norm, dpi=dpi if fmt_norm == "png" else 150,
+        bbox_inches=None if fixed_width else "tight",
+        transparent=transparent, edgecolor="none",
+        facecolor="none" if transparent else mpl_fig.get_facecolor(),
+    )
+    return buf.getvalue()

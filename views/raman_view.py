@@ -35,11 +35,11 @@ def render_raman_studio(T: dict, lang: str):
         st.error("Raman core module not found.")
         st.stop()
 
-    st.title(T[lang].get("raman_title", "💎 Рамановская спектроскопия (Raman: D/G пики)"))
+    st.title(T[lang].get("raman_title", "Рамановская спектроскопия (Raman: D/G пики)"))
     st.caption(T[lang].get("raman_subtitle", "Деконволюция углеродных D- и G-полос, отношение I_D/I_G, размер ароматических кластеров L_a и степень упорядоченности"))
 
     with st.sidebar:
-        st.header(T[lang].get("raman_sidebar_hdr", "📁 Данные Raman"))
+        st.header(T[lang].get("raman_sidebar_hdr", "Данные Raman"))
         data_src = st.radio(
             T[lang].get("raman_src_label", "Источник данных:"),
             [
@@ -125,10 +125,10 @@ def render_raman_studio(T: dict, lang: str):
         )
 
     tab1, tab2, tab3, tab4 = st.tabs([
-        "📈 Спектр & Деконволюция" if lang == "ru" else "📈 Spectrum & Deconvolution",
-        "🗺️ Сравнение & Диаграмма зрелости" if lang == "ru" else "🗺️ Multi-Overlay & Maturity",
-        "🔥 Мультимодальная связь" if lang == "ru" else "🔥 Cross-Modal Links",
-        "📊 ML Дескрипторы & Экспорт" if lang == "ru" else "📊 ML Descriptors & Export",
+        "Спектр & Деконволюция" if lang == "ru" else "Spectrum & Deconvolution",
+        "Сравнение & Диаграмма зрелости" if lang == "ru" else "Multi-Overlay & Maturity",
+        "Мультимодальная связь" if lang == "ru" else "Cross-Modal Links",
+        "ML Дескрипторы & Экспорт" if lang == "ru" else "ML Descriptors & Export",
     ])
 
     # TAB 1: Спектр & Деконволюция
@@ -136,14 +136,14 @@ def render_raman_studio(T: dict, lang: str):
         st.subheader(f"{'Деконволюция полос D и G' if lang == 'ru' else 'D & G Band Deconvolution'} — {active_id}")
         if not getattr(active_spec, "fit_success", True):
             st.error(
-                ("❌ Пятиполосная подгонка не удалась — дескрипторы не рассчитаны: " if lang == "ru"
-                 else "❌ Five-band fit failed — no descriptors computed: ")
+                ("Пятиполосная подгонка не удалась — дескрипторы не рассчитаны: " if lang == "ru"
+                 else "Five-band fit failed — no descriptors computed: ")
                 + str(getattr(active_spec, "fit_message", ""))
             )
         elif not getattr(active_spec, "fit_ok", True):
             st.warning(
-                ("⚠️ Качество подгонки неудовлетворительно, интерпретируйте с осторожностью: " if lang == "ru"
-                 else "⚠️ Poor fit quality, interpret with care: ")
+                ("Качество подгонки неудовлетворительно, интерпретируйте с осторожностью: " if lang == "ru"
+                 else "Poor fit quality, interpret with care: ")
                 + "; ".join(getattr(active_spec, "fit_warnings", []) or [])
             )
         kpi1, kpi2, kpi3, kpi4, kpi5 = st.columns(5)
@@ -223,7 +223,7 @@ def render_raman_studio(T: dict, lang: str):
 
     # TAB 2: Сравнение & Диаграмма зрелости углерода
     with tab2:
-        st.subheader("🗺️ " + ("Сравнительный анализ спектров и диаграмма Туинстра-Кенига" if lang == "ru" else "Comparative Raman Profiles & Carbon Maturity"))
+        st.subheader(("Сравнительный анализ спектров и диаграмма Туинстра-Кенига" if lang == "ru" else "Comparative Raman Profiles & Carbon Maturity"))
 
         col_comp1, col_comp2 = st.columns(2)
         with col_comp1:
@@ -297,7 +297,7 @@ def render_raman_studio(T: dict, lang: str):
 
     # TAB 3: Мультимодальная связь (Thermal & FT-ICR)
     with tab3:
-        st.subheader("🔥 " + ("Кросс-модальная валидация (Raman ↔ Py-GC-MS / TGA ↔ FT-ICR MS)" if lang == "ru" else "Cross-Modal Synergy"))
+        st.subheader(("Кросс-модальная валидация (Raman ↔ Py-GC-MS / TGA ↔ FT-ICR MS)" if lang == "ru" else "Cross-Modal Synergy"))
         st.write(
             "Параметр $I_D/I_G$ и размер кластеров $L_a$ прямо коррелируют с выходом коксового остатка (Char Yield при 600°C по данным ТГА) и долей конденсированных полиароматических структур ($AI_{mod} \\ge 0.67$) по данным FT-ICR масс-спектрометрии."
             if lang == "ru" else
@@ -313,7 +313,7 @@ def render_raman_studio(T: dict, lang: str):
 
     # TAB 4: ML Дескрипторы & Экспорт
     with tab4:
-        st.subheader("📊 " + ("Хемометрическая матрица дескрипторов Raman" if lang == "ru" else "Raman Chemometric Descriptors"))
+        st.subheader(("Хемометрическая матрица дескрипторов Raman" if lang == "ru" else "Raman Chemometric Descriptors"))
         desc_df = raman_core.calculate_raman_descriptors(list(curr_samples.values()))
         st_df(desc_df)
         if "fit_success" in desc_df.columns and not bool(desc_df["fit_success"].all()):
@@ -325,14 +325,14 @@ def render_raman_studio(T: dict, lang: str):
 
         c_sync, c_exp_csv, c_exp_xlsx = st.columns([2.5, 1.5, 1.5])
         with c_sync:
-            if st.button("🧬 " + ("Отправить в ChemoSuite ML (Data Fusion)" if lang == "ru" else "Push to ChemoSuite ML"), type="primary", use_container_width=True):
+            if st.button(("Отправить в ChemoSuite ML (Data Fusion)" if lang == "ru" else "Push to ChemoSuite ML"), type="primary", use_container_width=True):
                 st.session_state["raman_ml_descriptors"] = desc_df.drop(columns=qc_cols, errors="ignore").reset_index()
                 st.success("Дескрипторы Raman успешно зарегистрированы в блоке слияния данных!")
         with c_exp_csv:
             csv_data = desc_df.to_csv().encode("utf-8")
-            st.download_button("📥 Скачать CSV", csv_data, "raman_descriptors.csv", "text/csv", use_container_width=True)
+            st.download_button("Скачать CSV", csv_data, "raman_descriptors.csv", "text/csv", use_container_width=True)
         with c_exp_xlsx:
             out_buf = io.BytesIO()
             with pd.ExcelWriter(out_buf, engine="openpyxl") as writer:
                 desc_df.to_excel(writer, sheet_name="Raman_Data")
-            st.download_button("📊 Скачать Excel", out_buf.getvalue(), "raman_descriptors.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+            st.download_button("Скачать Excel", out_buf.getvalue(), "raman_descriptors.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)

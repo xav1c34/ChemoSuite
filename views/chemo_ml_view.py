@@ -343,14 +343,14 @@ def _render_structure_elucidation(lang: str):
             nmr_sum = sum(nmr_pct.values())
             if abs(nmr_sum - 100.0) > 1.0:
                 st.caption(
-                    f"⚠️ Сумма долей углерода = {nmr_sum:.0f}% (ожидается 100%)." if lang == "ru"
-                    else f"⚠️ Carbon fractions sum to {nmr_sum:.0f}% (expected 100%)."
+                    f"Сумма долей углерода = {nmr_sum:.0f}% (ожидается 100%)." if lang == "ru"
+                    else f"Carbon fractions sum to {nmr_sum:.0f}% (expected 100%)."
                 )
         target_h_c = st.number_input("Целевое H/C (CHNS-O, необязательно):" if lang == "ru" else "Target H/C (CHNS-O, optional):",
                                      min_value=0.0, max_value=4.0, value=None, step=0.01, key="elucid_target_hc")
         target_o_c = st.number_input("Целевое O/C (CHNS-O, необязательно):" if lang == "ru" else "Target O/C (CHNS-O, optional):",
                                      min_value=0.0, max_value=3.0, value=None, step=0.01, key="elucid_target_oc")
-        run_elucid_btn = st.button("🚀 " + ("Ранжировать изомеры по MMCS" if lang == "ru" else "Rank Isomers via MMCS"),
+        run_elucid_btn = st.button(("Ранжировать изомеры по MMCS" if lang == "ru" else "Rank Isomers via MMCS"),
                                    type="primary", key="btn_run_elucid")
 
     if run_elucid_btn:
@@ -387,8 +387,8 @@ def _render_structure_elucidation(lang: str):
             )
         elif saved.get("error"):
             st.error(
-                f"⚠️ Ошибка расшифровки структуры для {saved.get('formula')}: {saved['error']}" if lang == "ru"
-                else f"⚠️ Structure elucidation failed for {saved.get('formula')}: {saved['error']}"
+                f"Ошибка расшифровки структуры для {saved.get('formula')}: {saved['error']}" if lang == "ru"
+                else f"Structure elucidation failed for {saved.get('formula')}: {saved['error']}"
             )
         elif not saved.get("rows"):
             msg = saved.get("message") or (
@@ -405,9 +405,9 @@ def _render_structure_elucidation(lang: str):
             best = saved["rows"][0]
             if best.get("MMCS Score") not in (None, "—"):
                 st.success(
-                    (f"🏆 **Топ-1 структурный кандидат:** `{best['Compound']}` (MMCS = **{best['MMCS Score']}**)")
+                    (f"**Топ-1 структурный кандидат:** `{best['Compound']}` (MMCS = **{best['MMCS Score']}**)")
                     if lang == "ru" else
-                    (f"🏆 **Top-1 structural candidate:** `{best['Compound']}` (MMCS = **{best['MMCS Score']}**)")
+                    (f"**Top-1 structural candidate:** `{best['Compound']}` (MMCS = **{best['MMCS Score']}**)")
                 )
 
 
@@ -418,7 +418,7 @@ def render_chemo_ml_studio(T: dict, lang: str):
 
     with st.popover("ℹ️ " + ("Руководство: Что такое Data Fusion (Слияние данных) и зачем это нужно?" if lang == "ru" else "Guide: Multiblock Data Fusion & Chemometrics"), width="stretch"):
         st.markdown(r"""
-### 🧬 Концепция Data Fusion (Многоблочная хемометрика)
+### Концепция Data Fusion (Многоблочная хемометрика)
 
 При анализе природных водных объектов (Байкал, притоки) и антропогенных отходов (сульфатный шлам-лигнин БЦБК) ни один спектральный метод в отдельности не дает исчерпывающей картины:
 
@@ -430,7 +430,7 @@ def render_chemo_ml_studio(T: dict, lang: str):
 
 ---
 
-### 🔀 Стратегии слияния блоков (Data Fusion):
+### Стратегии слияния блоков (Data Fusion):
 
 1. **Low-Level Fusion (Низкоуровневое слияние):**
    * Все таблицы дескрипторов склеиваются по строкам (образцам) в единую широкую матрицу.
@@ -442,11 +442,11 @@ def render_chemo_ml_studio(T: dict, lang: str):
 
 ---
 
-### 🎯 Результат моделирования:
+### Результат моделирования:
 * **PLS-DA / OPLS-DA / MB-PLS:** Разделение образцов на классы (например, *Фоновый Байкал* vs *Шлам-лигнин*).
 * **VIP-биомаркеры (Variable Importance in Projection):** Выявление конкретных формул и оптических параметров с $VIP > 1.0$, вносящих определяющий вклад в экологическое состояние водоема.
 """ if lang == "ru" else r"""
-### 🧬 Multiblock Data Fusion Concept in Environmental Science
+### Multiblock Data Fusion Concept in Environmental Science
 
 In monitoring aquatic ecosystems (Lake Baikal) and industrial pulp waste (kraft sludge lignin), no single analytical technique provides the complete picture:
 
@@ -458,14 +458,14 @@ In monitoring aquatic ecosystems (Lake Baikal) and industrial pulp waste (kraft 
 
 ---
 
-### 🔀 Data Fusion Strategies:
+### Data Fusion Strategies:
 
 1. **Low-Level Fusion:** Concatenation of feature blocks with $1/\sqrt{P}$ block scaling to prevent high-dimensional mass spectra from dominating optical metrics.
 2. **Mid-Level Fusion:** Independent extraction of latent factors (PCA / PARAFAC components) followed by unified classification.
 
 ---
 
-### 🎯 Objective:
+### Objective:
 Accurate discrimination of pristine vs contaminated waters and non-target identification of high-VIP environmental markers ($VIP > 1.0$).
 """)
 
@@ -499,7 +499,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
 
         n_fticr_samples = len(st.session_state["fticr_batch_summary"]) if ("fticr_batch_summary" in st.session_state and not st.session_state["fticr_batch_summary"].empty) else len(assigned_spectra)
         st.info(
-            f"📊 **{'Доступные аналитические модальности в сессии:' if lang == 'ru' else 'Available Analytical Modalities in Session:'}** "
+            f"**{'Доступные аналитические модальности в сессии:' if lang == 'ru' else 'Available Analytical Modalities in Session:'}** "
             f"FT-ICR MS: **{n_fticr_samples}** | EEM: **{len(eem_df) if eem_df is not None else 0}** | "
             f"UV-Vis: **{len(uv_df) if uv_df is not None else 0}** | "
             f"FTIR: **{len(ftir_df) if ftir_df is not None else 0}** | "
@@ -602,9 +602,9 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 )
 
             st.info(
-                "💡 **Подсказка:** Для Модуля 3 требуются сводные таблицы дескрипторов по образцам из каталога `demo_data/`."
+                "**Подсказка:** Для Модуля 3 требуются сводные таблицы дескрипторов по образцам из каталога `demo_data/`."
                 if lang == "ru" else
-                "💡 **Tip:** Module 3 requires summary descriptor tables across samples from `demo_data/`."
+                "**Tip:** Module 3 requires summary descriptor tables across samples from `demo_data/`."
             )
 
             if f_ms or f_eem or f_uv or f_ftir or f_nmr or f_thermal or f_sec or f_elem:
@@ -630,7 +630,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                         src_names = [f.name for f in [f_ms, f_eem, f_uv, f_ftir, f_nmr, f_thermal, f_sec, f_elem] if f is not None]
                         st.session_state["fused_source"] = " + ".join(src_names)
                 except Exception as e:
-                    st.error(f"⚠️ Ошибка загрузки файлов: {e}")
+                    st.error(f"Ошибка загрузки файлов: {e}")
         else:
             f_single = st.file_uploader(
                 T[lang]["ml_up_single"],
@@ -639,9 +639,9 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 help="Единая мультимодальная матрица признаков.",
             )
             st.info(
-                "💡 **Подсказка:** Для единого файла используйте `demo_data/multimodal_ml/chemo_unified_multimodal.csv`."
+                "**Подсказка:** Для единого файла используйте `demo_data/multimodal_ml/chemo_unified_multimodal.csv`."
                 if lang == "ru" else
-                "💡 **Tip:** For a single file, use `demo_data/multimodal_ml/chemo_unified_multimodal.csv`."
+                "**Tip:** For a single file, use `demo_data/multimodal_ml/chemo_unified_multimodal.csv`."
             )
             if f_single:
                 try:
@@ -653,15 +653,15 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                     st.session_state["fused_data"] = df_s
                     st.session_state["fused_source"] = f_single.name
                 except Exception as e:
-                    st.error(f"⚠️ Ошибка чтения файла: {e}")
+                    st.error(f"Ошибка чтения файла: {e}")
 
     # 3. Автономный пакетный скрининг директорий
     elif data_source_mode == T[lang]["ml_src_batch"]:
         if not BATCH_SCREENER_AVAILABLE or batch_screener is None:
             st.error(
-                "⚠️ Модуль `batch_screener.py` не доступен."
+                "Модуль `batch_screener.py` не доступен."
                 if lang == "ru" else
-                "⚠️ `batch_screener.py` module is not available."
+                "`batch_screener.py` module is not available."
             )
         else:
             st.caption(T[lang]["batch_screener_desc"])
@@ -952,7 +952,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
         with col_p3:
             use_block_scale = st.checkbox(T[lang]["ml_block_scale"], value=True, key="pls_block_scale_chk")
             st.write("")
-            run_btn_label = "🚀 " + ("Обучить модель" if lang == "ru" else "Fit Model") + f" ({model_type_sel.split('(')[0].strip()})"
+            run_btn_label = ("Обучить модель" if lang == "ru" else "Fit Model") + f" ({model_type_sel.split('(')[0].strip()})"
             run_model = st.button(run_btn_label, type="primary", key="btn_run_chemo_model")
 
         if run_model:
@@ -1013,9 +1013,9 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                     # Любой сбой обучения показываем пользователю, а не скрываем
                     st.session_state["pls_results"] = None
                     st.error(
-                        (f"⚠️ Ошибка обучения модели ({type(fit_err).__name__}): {fit_err}")
+                        (f"Ошибка обучения модели ({type(fit_err).__name__}): {fit_err}")
                         if lang == "ru" else
-                        (f"⚠️ Model fitting failed ({type(fit_err).__name__}): {fit_err}")
+                        (f"Model fitting failed ({type(fit_err).__name__}): {fit_err}")
                     )
 
         # Вывод результатов
@@ -1043,7 +1043,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
             st.subheader(f"{T[lang]['ml_sec3_title']} ({curr_model_type})")
 
             for w_msg in res.get("Warnings", []) or []:
-                st.warning(f"⚠️ {w_msg}")
+                st.warning(f"{w_msg}")
 
             m1, m2, m3, m4 = st.columns(4)
             if is_model_opls:
@@ -1082,8 +1082,8 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 T[lang]["ml_tab_val"],
                 T[lang]["ml_tab_blocks"],
                 T[lang]["ml_tab_crosscorr"],
-                "🧬 " + ("Расшифровка структур (MMCS)" if lang == "ru" else "Structure Elucidation (MMCS)"),
-                "💾 " + ("Экспорт отчетов" if lang == "ru" else "Export Reports"),
+                ("Расшифровка структур (MMCS)" if lang == "ru" else "Structure Elucidation (MMCS)"),
+                ("Экспорт отчетов" if lang == "ru" else "Export Reports"),
             ])
 
             tabs = st.tabs(tab_names)
@@ -1339,7 +1339,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                 st.caption(T[lang]['ml_crosscorr_subtitle'])
 
                 if not CROSS_CORR_AVAILABLE or cross_correlation is None:
-                    st.error("⚠️ Модуль `cross_correlation.py` не доступен." if lang == "ru" else "⚠️ `cross_correlation.py` is not available.")
+                    st.error("Модуль `cross_correlation.py` не доступен." if lang == "ru" else "`cross_correlation.py` is not available.")
                 else:
                     corr_mode = st.radio(
                         T[lang]["ml_crosscorr_mode_select"],
@@ -1531,7 +1531,7 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
             # Таб 6: Экспорт
 
             with tab_elucid:
-                st.write("### 🧬 " + ("Кросс-модальная расшифровка химических структур (MMCS Engine)" if lang == "ru" else "Cross-Modal Chemical Structure Elucidation Engine"))
+                st.write("### " + ("Кросс-модальная расшифровка химических структур (MMCS Engine)" if lang == "ru" else "Cross-Modal Chemical Structure Elucidation Engine"))
                 st.caption(
                     "Интегральный перекрестный синтез брутто-формул (FT-ICR MS), ИК-полос (FTIR), распределения углерода (13C-NMR) и элементной стехиометрии (CHNS-O)."
                     if lang == "ru" else
@@ -1541,12 +1541,12 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                     _render_structure_elucidation(lang)
                 else:
                     st.warning(
-                        "⚠️ Модуль `structure_elucidation.py` недоступен." if lang == "ru" else
-                        "⚠️ `structure_elucidation.py` module is not available."
+                        "Модуль `structure_elucidation.py` недоступен." if lang == "ru" else
+                        "`structure_elucidation.py` module is not available."
                     )
 
             with tab_ml5:
-                st.write("### 📥 Выгрузка аналитических отчетов" if lang == "ru" else "### 📥 Download Analytical Reports")
+                st.write("### Выгрузка аналитических отчетов" if lang == "ru" else "### Download Analytical Reports")
 
                 # Комплексные аналитические паспорта
                 st.markdown(
@@ -1625,11 +1625,11 @@ Accurate discrimination of pristine vs contaminated waters and non-target identi
                     st.warning("Модуль `report_generator.py` или библиотека `openpyxl` недоступны." if lang == "ru" else "`report_generator.py` or `openpyxl` library is unavailable.")
 
                 st.markdown("---")
-                st.write("#### 📄 Табличные выгрузки отдельных компонентов" if lang == "ru" else "#### 📄 Individual Component Exports")
+                st.write("#### Табличные выгрузки отдельных компонентов" if lang == "ru" else "#### Individual Component Exports")
                 c_dl1, c_dl2 = st.columns(2)
                 with c_dl1:
                     st.download_button(
-                        label="📥 Скачать объединенную матрицу признаков (CSV)" if lang == "ru" else "📥 Download Fused Feature Matrix (CSV)",
+                        label="Скачать объединенную матрицу признаков (CSV)" if lang == "ru" else "Download Fused Feature Matrix (CSV)",
                         data=edited_df.to_csv(index=False).encode("utf-8"),
                         file_name="ChemoSuite_Fused_Matrix.csv",
                         mime="text/csv",

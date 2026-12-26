@@ -93,3 +93,11 @@ def test_batch_screening_of_demo_data():
     at.button(key="btn_run_batch_screening").click().run()
     assert not at.exception, _errors(at)
     assert not at.error, [str(e.value) for e in at.error]
+
+def test_open_experimental_spectrum():
+    at = _run_app()
+    at.button(key="open_fticr_example").click().run()
+    assert not at.exception, _errors(at)
+    sample = at.session_state["spectra_db"]["sample_A_full.csv"]
+    assert len(sample["parsed_peaks"]) > 5000
+    assert at.tabs

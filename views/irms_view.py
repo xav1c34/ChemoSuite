@@ -49,11 +49,11 @@ def render_irms_studio(T: dict, lang: str):
         st.error("IRMS core module not found.")
         st.stop()
 
-    st.title(T[lang].get("irms_title", "🎯 Изотопная масс-спектрометрия (IRMS)"))
+    st.title(T[lang].get("irms_title", "Изотопная масс-спектрометрия (IRMS)"))
     st.caption(T[lang].get("irms_subtitle", "Прецизионный анализ стабильных изотопов (δ13C, δ15N, δ34S, δ2H, δ18O), модели смешения источников и трассировка шлам-лигнина"))
 
     with st.sidebar:
-        st.header(T[lang].get("irms_sidebar_hdr", "📁 Данные IRMS"))
+        st.header(T[lang].get("irms_sidebar_hdr", "Данные IRMS"))
         data_src = st.radio(
             T[lang].get("irms_src_label", "Источник данных:"),
             [
@@ -126,10 +126,10 @@ def render_irms_studio(T: dict, lang: str):
         )
 
     tab1, tab2, tab3, tab4 = st.tabs([
-        "🗺️ Изотопные диаграммы" if lang == "ru" else "🗺️ Isotope Cross-Plots",
-        "⚖️ Модели смешения" if lang == "ru" else "⚖️ Mixing Models",
-        "🧬 Мультимодальная связь" if lang == "ru" else "🧬 Cross-Modal Links",
-        "📊 ML Таблица & Экспорт" if lang == "ru" else "📊 ML Descriptors & Export",
+        "Изотопные диаграммы" if lang == "ru" else "Isotope Cross-Plots",
+        "Модели смешения" if lang == "ru" else "Mixing Models",
+        "Мультимодальная связь" if lang == "ru" else "Cross-Modal Links",
+        "ML Таблица & Экспорт" if lang == "ru" else "ML Descriptors & Export",
     ])
 
     # TAB 1: Изотопные диаграммы
@@ -225,7 +225,7 @@ def render_irms_studio(T: dict, lang: str):
 
     # TAB 2: Модели смешения (2-source mixing model)
     with tab2:
-        st.subheader("⚖️ " + ("Линейная модель изотопного смешения (2-Source Mixing)" if lang == "ru" else "Two-Source Linear Mixing Model"))
+        st.subheader(("Линейная модель изотопного смешения (2-Source Mixing)" if lang == "ru" else "Two-Source Linear Mixing Model"))
         st.write(
             "Расчет доли техногенного шлам-лигнина БЦБК ($f_{\\text{Kraft}}$) по изотопной сигнатуре серы $\\delta^{34}S$ относительно ультраолиготрофного байкальского фона."
             if lang == "ru" else
@@ -245,7 +245,7 @@ def render_irms_studio(T: dict, lang: str):
                 if not _finite(f_kraft):
                     status = "⚪ n/a"
                 else:
-                    status = "⚠️ Техногенный шлам" if f_kraft > 0.5 else ("🟡 Смешанный сток" if f_kraft > 0.15 else "🟢 Природный фон")
+                    status = "Техногенный шлам" if f_kraft > 0.5 else ("Смешанный сток" if f_kraft > 0.15 else "Природный фон")
                 mixing_results.append({
                     "Sample_ID": s.sample_id,
                     "Sample_Type": s.sample_type,
@@ -264,9 +264,9 @@ def render_irms_studio(T: dict, lang: str):
                 y="Kraft_Lignin_Pct",
                 color="Status",
                 color_discrete_map={
-                    "⚠️ Техногенный шлам": "#e11d48",
-                    "🟡 Смешанный сток": "#d97706",
-                    "🟢 Природный фон": "#0ea5e9",
+                    "Техногенный шлам": "#e11d48",
+                    "Смешанный сток": "#d97706",
+                    "Природный фон": "#0ea5e9",
                     "⚪ n/a": "#94a3b8",
                 },
                 template="plotly_white",
@@ -287,7 +287,7 @@ def render_irms_studio(T: dict, lang: str):
 
     # TAB 3: Мультимодальная связь (CHNS-O & FT-ICR)
     with tab3:
-        st.subheader("🧬 " + ("Кросс-модальная валидация (IRMS ↔ CHNS-O ↔ FT-ICR MS)" if lang == "ru" else "Cross-Modal Correlation"))
+        st.subheader(("Кросс-модальная валидация (IRMS ↔ CHNS-O ↔ FT-ICR MS)" if lang == "ru" else "Cross-Modal Correlation"))
         st.write(
             "Сопоставление стабильных изотопов с валовым элементным составом (CHNS-O) и серосодержащими формулами FT-ICR ($CHOS$)."
             if lang == "ru" else
@@ -299,12 +299,12 @@ def render_irms_studio(T: dict, lang: str):
 
         col_m1, col_m2 = st.columns(2)
         with col_m1:
-            st.markdown(f"**Валовой CHNS-O:** {'🟢 Доступен' if has_elem else '⚪ Не загружен'}")
+            st.markdown(f"**Валовой CHNS-O:** {'Доступен' if has_elem else '⚪ Не загружен'}")
             if has_elem:
                 elem_dict = st.session_state["elemental_samples"]
                 st.caption(f"Обнаружено образцов CHNS-O: {len(elem_dict)}")
         with col_m2:
-            st.markdown(f"**FT-ICR MS Спектры:** {'🟢 Доступны' if has_ms else '⚪ Не загружены'}")
+            st.markdown(f"**FT-ICR MS Спектры:** {'Доступны' if has_ms else '⚪ Не загружены'}")
             if has_ms:
                 ms_dict = st.session_state["spectra_db"]
                 st.caption(f"Обнаружено спектров: {len(ms_dict)}")
@@ -318,20 +318,20 @@ def render_irms_studio(T: dict, lang: str):
 
     # TAB 4: ML Дескрипторы & Экспорт
     with tab4:
-        st.subheader("📊 " + ("Хемометрическая матрица дескрипторов IRMS" if lang == "ru" else "IRMS Chemometric Descriptors"))
+        st.subheader(("Хемометрическая матрица дескрипторов IRMS" if lang == "ru" else "IRMS Chemometric Descriptors"))
         desc_df = irms_core.calculate_irms_descriptors(list(curr_samples.values()))
         st_df(desc_df)
 
         c_sync, c_exp_csv, c_exp_xlsx = st.columns([2.5, 1.5, 1.5])
         with c_sync:
-            if st.button("🧬 " + ("Отправить в ChemoSuite ML (Data Fusion)" if lang == "ru" else "Push to ChemoSuite ML"), type="primary", use_container_width=True):
+            if st.button(("Отправить в ChemoSuite ML (Data Fusion)" if lang == "ru" else "Push to ChemoSuite ML"), type="primary", use_container_width=True):
                 st.session_state["irms_ml_descriptors"] = desc_df.reset_index()
                 st.success("Дескрипторы IRMS успешно зарегистрированы в блоке слияния данных!")
         with c_exp_csv:
             csv_data = desc_df.to_csv().encode("utf-8")
-            st.download_button("📥 Скачать CSV", csv_data, "irms_descriptors.csv", "text/csv", use_container_width=True)
+            st.download_button("Скачать CSV", csv_data, "irms_descriptors.csv", "text/csv", use_container_width=True)
         with c_exp_xlsx:
             out_buf = io.BytesIO()
             with pd.ExcelWriter(out_buf, engine="openpyxl") as writer:
                 sanitize_excel_df(desc_df.reset_index()).to_excel(writer, sheet_name="IRMS_Data", index=False)
-            st.download_button("📊 Скачать Excel", out_buf.getvalue(), "irms_descriptors.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+            st.download_button("Скачать Excel", out_buf.getvalue(), "irms_descriptors.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)

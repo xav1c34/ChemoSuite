@@ -67,7 +67,7 @@ def render_eem_studio(T: dict, lang: str):
             n_uv = len(st.session_state.get("uv_stored_dict", {}))
             if n_eem > 0 or n_uv > 0:
                 with st.expander(
-                    f"💾 {'Образцы в памяти сессии' if lang == 'ru' else 'Session Samples'}: {n_eem} EEM / {n_uv} UV",
+                    f"{'Образцы в памяти сессии' if lang == 'ru' else 'Session Samples'}: {n_eem} EEM / {n_uv} UV",
                     expanded=True
                 ):
                     st.caption(
@@ -81,7 +81,7 @@ def render_eem_studio(T: dict, lang: str):
                             ce1, ce2 = st.columns([3, 1])
                             with ce1: st.markdown(f"• `{ename}`")
                             with ce2:
-                                if st.button("🗑️", key=f"del_eem_m2_{ename}", help="Удалить" if lang == "ru" else "Delete"):
+                                if st.button(":material/delete:", key=f"del_eem_m2_{ename}", help="Удалить" if lang == "ru" else "Delete"):
                                     del st.session_state["eem_stored_dict"][ename]
                                     st.session_state["eem_stored_samples"] = list(st.session_state["eem_stored_dict"].values())
                                     st.rerun()
@@ -91,7 +91,7 @@ def render_eem_studio(T: dict, lang: str):
                             cu1, cu2 = st.columns([3, 1])
                             with cu1: st.markdown(f"• `{uname}`")
                             with cu2:
-                                if st.button("🗑️", key=f"del_uv_m2_{uname}", help="Удалить" if lang == "ru" else "Delete"):
+                                if st.button(":material/delete:", key=f"del_uv_m2_{uname}", help="Удалить" if lang == "ru" else "Delete"):
                                     del st.session_state["uv_stored_dict"][uname]
                                     st.session_state["uv_stored_samples"] = list(st.session_state["uv_stored_dict"].values())
                                     st.rerun()
@@ -206,11 +206,11 @@ def render_eem_studio(T: dict, lang: str):
         not_ru = [s.sample_id for s in samples if getattr(s, "raman_normalized", None) is False]
         if not_ru:
             st.warning(
-                (f"⚠️ Нормировка в Raman Units НЕ выполнена для {len(not_ru)} образц(а/ов) "
+                (f"Нормировка в Raman Units НЕ выполнена для {len(not_ru)} образц(а/ов) "
                  f"({', '.join(not_ru[:5])}{'…' if len(not_ru) > 5 else ''}): не загружен бланк воды или его сетка "
                  "Ex/Em не совпадает с образцом. Интенсивности остаются в исходных единицах прибора (не R.U.).")
                 if lang == "ru" else
-                (f"⚠️ Raman-unit normalisation was NOT applied to {len(not_ru)} sample(s) "
+                (f"Raman-unit normalisation was NOT applied to {len(not_ru)} sample(s) "
                  f"({', '.join(not_ru[:5])}{'…' if len(not_ru) > 5 else ''}): no water blank uploaded or its Ex/Em grid "
                  "does not match. Intensities remain in instrument units (not R.U.).")
             )
@@ -312,7 +312,7 @@ def render_eem_studio(T: dict, lang: str):
 
                 if len(selected_parafac_ids) < 2:
                     st.warning(T[lang]["eem_parafac_min_samples"])
-                    if st.button("⚡ " + ("Выбрать все таблицы EEM" if lang == "ru" else "Select All EEM Tables"), key="btn_quick_select_all_parafac", type="primary"):
+                    if st.button(("Выбрать все таблицы EEM" if lang == "ru" else "Select All EEM Tables"), key="btn_quick_select_all_parafac", type="primary"):
                         st.session_state["parafac_active_tables_multiselect"] = list(all_sample_ids)
                         st.rerun()
                 else:
@@ -331,11 +331,11 @@ def render_eem_studio(T: dict, lang: str):
                     m_c3.metric(T[lang]["eem_m_components"], f"{n_components_sel} флуорофора" if lang == "ru" else f"{n_components_sel} Components")
 
                     if results["corcondia"] >= 80.0:
-                        st.success("✅ **CORCONDIA ≥ 80%**: Трилинейная модель валидирована (высокая степень однозначности разложения)." if lang == "ru" else "✅ **CORCONDIA ≥ 80%**: Trilinear model validated (high degree of uniqueness).")
+                        st.success("**CORCONDIA ≥ 80%**: Трилинейная модель валидирована (высокая степень однозначности разложения)." if lang == "ru" else "**CORCONDIA ≥ 80%**: Trilinear model validated (high degree of uniqueness).")
                     elif results["corcondia"] >= 50.0:
-                        st.warning("⚠️ **CORCONDIA 50–80%**: Умеренная адекватность трилинейной структуры. Рекомендуется сплит-хаф анализ." if lang == "ru" else "⚠️ **CORCONDIA 50–80%**: Moderate trilinearity. Split-half validation recommended.")
+                        st.warning("**CORCONDIA 50–80%**: Умеренная адекватность трилинейной структуры. Рекомендуется сплит-хаф анализ." if lang == "ru" else "**CORCONDIA 50–80%**: Moderate trilinearity. Split-half validation recommended.")
                     else:
-                        st.error("❌ **CORCONDIA < 50%**: Низкая согласованность ядра. Высокий риск перефакторизации (overfitting)." if lang == "ru" else "❌ **CORCONDIA < 50%**: Low core consistency. Risk of overfactoring.")
+                        st.error("**CORCONDIA < 50%**: Низкая согласованность ядра. Высокий риск перефакторизации (overfitting)." if lang == "ru" else "**CORCONDIA < 50%**: Low core consistency. Risk of overfactoring.")
 
                     with st.expander(T[lang]["eem_splithalf_expander"], expanded=False):
                         if len(active_parafac_samples) < 4:
@@ -351,15 +351,15 @@ def render_eem_studio(T: dict, lang: str):
                                     n_ok = int(sum(bool(v) for v in comp_ok))
                                     if sh_res["is_validated"]:
                                         st.success(
-                                            f"✅ Модель PARAFAC валидирована: все {n_components_sel} компонента воспроизводятся в обеих половинах (TCC Em и Ex ≥ {thr:.2f}; Murphy et al., 2013). Средний TCC = {mean_tcc:.3f}."
+                                            f"Модель PARAFAC валидирована: все {n_components_sel} компонента воспроизводятся в обеих половинах (TCC Em и Ex ≥ {thr:.2f}; Murphy et al., 2013). Средний TCC = {mean_tcc:.3f}."
                                             if lang == "ru" else
-                                            f"✅ PARAFAC model validated: all {n_components_sel} components reproduced in both halves (TCC Em and Ex ≥ {thr:.2f}; Murphy et al., 2013). Mean TCC = {mean_tcc:.3f}."
+                                            f"PARAFAC model validated: all {n_components_sel} components reproduced in both halves (TCC Em and Ex ≥ {thr:.2f}; Murphy et al., 2013). Mean TCC = {mean_tcc:.3f}."
                                         )
                                     else:
                                         st.warning(
-                                            f"⚠️ Модель PARAFAC НЕ валидирована: порог TCC ≥ {thr:.2f} по Em и Ex пройден для {n_ok} из {n_components_sel} компонентов (средний TCC = {mean_tcc:.3f} не является критерием). Возможна перефакторизация."
+                                            f"Модель PARAFAC НЕ валидирована: порог TCC ≥ {thr:.2f} по Em и Ex пройден для {n_ok} из {n_components_sel} компонентов (средний TCC = {mean_tcc:.3f} не является критерием). Возможна перефакторизация."
                                             if lang == "ru" else
-                                            f"⚠️ PARAFAC model NOT validated: TCC ≥ {thr:.2f} (Em and Ex) met by {n_ok} of {n_components_sel} components (mean TCC = {mean_tcc:.3f} is not the criterion). The model may be overfactored."
+                                            f"PARAFAC model NOT validated: TCC ≥ {thr:.2f} (Em and Ex) met by {n_ok} of {n_components_sel} components (mean TCC = {mean_tcc:.3f} is not the criterion). The model may be overfactored."
                                         )
 
                                     st.markdown(f"**{T[lang]['eem_splithalf_tcc_title']}**")
@@ -372,7 +372,7 @@ def render_eem_studio(T: dict, lang: str):
                                             "Component": c_name,
                                             "TCC Em": sh_res["tcc_em"][idx_c],
                                             "TCC Ex": sh_res["tcc_ex"][idx_c],
-                                            "Status": f"✅ OK (≥{thr:.2f})" if c_valid else f"⚠️ Low (<{thr:.2f})",
+                                            "Status": f"OK (≥{thr:.2f})" if c_valid else f"Low (<{thr:.2f})",
                                         })
                                     st_df(pd.DataFrame(tcc_rows))
 
@@ -402,9 +402,9 @@ def render_eem_studio(T: dict, lang: str):
                         "Built-in approximate reference fluorophores, not the OpenFluor database",
                     )
                     with st.expander(
-                        ("🏷️ Сопоставление со встроенными приближенными эталонными флуорофорами (не OpenFluor)"
+                        ("Сопоставление со встроенными приближенными эталонными флуорофорами (не OpenFluor)"
                          if lang == "ru" else
-                         "🏷️ Matching against built-in approximate reference fluorophores (not OpenFluor)"),
+                         "Matching against built-in approximate reference fluorophores (not OpenFluor)"),
                         expanded=False,
                     ):
                         of_matches = eem_core.match_parafac_to_openfluor(

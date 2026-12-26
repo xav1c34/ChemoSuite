@@ -69,7 +69,7 @@ def render_nmr_studio(T: dict, lang: str):
                         s_obj = nmr_core.parse_nmr_file(b_content, sample_id=s_id, nucleus="13C")
                         st.session_state["nmr_samples"][s_id] = s_obj
                         for w_msg in s_obj.metadata.get("JCAMP_WARNINGS", []) or []:
-                            st.caption(f"⚠️ {uf.name}: {w_msg}")
+                            st.caption(f"{uf.name}: {w_msg}")
                     except Exception as e_up:
                         st.warning(f"Ошибка чтения {uf.name}: {e_up}")
         else:
@@ -141,7 +141,7 @@ def render_nmr_studio(T: dict, lang: str):
     sample_names = list(current_nmr_samples.keys())
 
     # =========================================================================
-    # ВКЛАДКА 1: 📈 СПЕКТРАЛЬНЫЙ ПРОФИЛЬ И ИНТЕГРАЛЬНЫЕ ЗОНЫ
+    # ВКЛАДКА 1: СПЕКТРАЛЬНЫЙ ПРОФИЛЬ И ИНТЕГРАЛЬНЫЕ ЗОНЫ
     # =========================================================================
     with tab_nmr1:
         col_ctl1, col_ctl2, col_ctl3 = st.columns([2.5, 1.5, 2.0])
@@ -162,7 +162,7 @@ def render_nmr_studio(T: dict, lang: str):
             )
             if abs(recal_delta) > 1e-4:
                 st.info(
-                    f"🎯 " + (f"Автокалибровка по {recal_mode.upper()}: сдвиг шкалы Δ = {recal_delta:+.2f} ppm" if lang == "ru" else f"Autorecalibration via {recal_mode.upper()}: scale shift Δ = {recal_delta:+.2f} ppm")
+                    f(f"Автокалибровка по {recal_mode.upper()}: сдвиг шкалы Δ = {recal_delta:+.2f} ppm" if lang == "ru" else f"Autorecalibration via {recal_mode.upper()}: scale shift Δ = {recal_delta:+.2f} ppm")
                 )
 
         active_s_c, base_curve = nmr_core.subtract_baseline(active_s, method=base_method)
@@ -324,7 +324,7 @@ def render_nmr_studio(T: dict, lang: str):
             )
 
     # =========================================================================
-    # ВКЛАДКА 2: 📊 РАСПРЕДЕЛЕНИЕ УГЛЕРОДНЫХ ПУЛОВ
+    # ВКЛАДКА 2: РАСПРЕДЕЛЕНИЕ УГЛЕРОДНЫХ ПУЛОВ
     # =========================================================================
     with tab_nmr2:
         st.markdown(
@@ -407,12 +407,12 @@ def render_nmr_studio(T: dict, lang: str):
         st_plotly(fig_radar, filename=f"nmr_radar_{active_name}", lang=lang)
 
     # =========================================================================
-    # ВКЛАДКА 3: 🔍 ДЕКОНВОЛЮЦИЯ И СПЕКТРАЛЬНАЯ БИБЛИОТЕКА
+    # ВКЛАДКА 3: ДЕКОНВОЛЮЦИЯ И СПЕКТРАЛЬНАЯ БИБЛИОТЕКА
     # =========================================================================
     with tab_nmr3:
         sec_tab1, sec_tab2 = st.tabs([
             "✂️ " + ("Aromatic / O-aryl Sub-band Decomposition (110–165 ppm)" if lang == "en" else "Разложение ароматической / O-арильной зоны (110–165 ppm)"),
-            "🏷️ " + ("IHSS Spectral Library Matching" if lang == "en" else "Идентификация по библиотеке эталонов IHSS")
+            ("IHSS Spectral Library Matching" if lang == "en" else "Идентификация по библиотеке эталонов IHSS")
         ])
 
         with sec_tab1:
@@ -456,8 +456,8 @@ def render_nmr_studio(T: dict, lang: str):
                 c_q2.metric(T[lang]["nmr_deconv_rmse"], _fmt_num(deconv_res["rmse"], "{:.4f}"))
                 if not deconv_res.get("fit_ok", False):
                     st.warning(
-                        ("⚠️ Качество разложения неудовлетворительно — площади подполос не интерпретировать: " if lang == "ru"
-                         else "⚠️ Poor decomposition — do not interpret sub-band areas: ")
+                        ("Качество разложения неудовлетворительно — площади подполос не интерпретировать: " if lang == "ru"
+                         else "Poor decomposition — do not interpret sub-band areas: ")
                         + "; ".join(deconv_res.get("warnings", []))
                     )
 
@@ -541,15 +541,15 @@ def render_nmr_studio(T: dict, lang: str):
 
                 if top_hqi >= 85.0:
                     st.success(
-                        f"🏆 **Топ-1 совпадение:** {top_name} (HQI = **{top_hqi:.1f}%**, Expected fa = **{top_match['Expected_Aromaticity_fa']}%**)"
+                        f"**Топ-1 совпадение:** {top_name} (HQI = **{top_hqi:.1f}%**, Expected fa = **{top_match['Expected_Aromaticity_fa']}%**)"
                         if lang == "ru" else
-                        f"🏆 **Top-1 Match:** {top_name} (HQI = **{top_hqi:.1f}%**, Expected fa = **{top_match['Expected_Aromaticity_fa']}%**)"
+                        f"**Top-1 Match:** {top_name} (HQI = **{top_hqi:.1f}%**, Expected fa = **{top_match['Expected_Aromaticity_fa']}%**)"
                     )
                 else:
                     st.info(
-                        f"🔎 **Лучшее совпадение:** {top_name} (HQI = **{top_hqi:.1f}%**)"
+                        f"**Лучшее совпадение:** {top_name} (HQI = **{top_hqi:.1f}%**)"
                         if lang == "ru" else
-                        f"🔎 **Closest Standard:** {top_name} (HQI = **{top_hqi:.1f}%**)"
+                        f"**Closest Standard:** {top_name} (HQI = **{top_hqi:.1f}%**)"
                     )
 
                 # Наложение: образец vs эталон
@@ -581,7 +581,7 @@ def render_nmr_studio(T: dict, lang: str):
                 st.dataframe(match_df, width="stretch", hide_index=True)
 
     # =========================================================================
-    # ВКЛАДКА 4: 🧬 ХЕМОМЕТРИЧЕСКИЕ ИНДЕКСЫ И ЭКСПОРТ В ML
+    # ВКЛАДКА 4: ХЕМОМЕТРИЧЕСКИЕ ИНДЕКСЫ И ЭКСПОРТ В ML
     # =========================================================================
     with tab_nmr4:
         processed_samples = []

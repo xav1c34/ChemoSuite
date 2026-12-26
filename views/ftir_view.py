@@ -33,7 +33,7 @@ def render_ftir_studio(T: dict, lang: str):
 
     with st.popover("ℹ️ " + ("Руководство: Колебательная спектроскопия (FTIR) в анализе РОВ и лигнина" if lang == "ru" else "Guide: FTIR Spectroscopy in NOM & Lignin Analysis"), width="stretch"):
         st.markdown(r"""
-### 🔬 Физико-химические основы ИК-спектроскопии органического вещества
+### Физико-химические основы ИК-спектроскопии органического вещества
 
 В отличие от электронной спектроскопии (УФ-Вид/EEM), отражающей только переходы сопряженных $\pi$-систем, **ИК-Фурье спектроскопия регистрирует фундаментальные колебания ковалентных связей** молекулярного каркаса без разрушения или ионизации пробы.
 
@@ -50,7 +50,7 @@ def render_ftir_studio(T: dict, lang: str):
 
 ---
 
-### ⚙️ Алгоритмы предобработки и деконволюции:
+### Алгоритмы предобработки и деконволюции:
 * **AsLS (Asymmetric Least Squares):** удаление наклонного фона рассеяния и флуоресценции без смещения максимумов пиков.
 * **Деконволюция $1500–1800\text{ см}^{-1}$:** разложение сложной суперпозиции полос на элементарные Гауссовы составляющие методом нелинейной оптимизации Левенберга — Марквардта с расчетом площадей и FWHM.
 """)
@@ -373,8 +373,8 @@ def render_ftir_studio(T: dict, lang: str):
             c_q2.metric(T[lang]["ftir_deconv_rmse"], _fmt_idx(deconv_res["rmse"], "{:.4f}"))
             if not deconv_res.get("fit_ok", False):
                 st.warning(
-                    ("⚠️ Качество подгонки неудовлетворительно — площади полос не интерпретировать: " if lang == "ru"
-                     else "⚠️ Poor fit — do not interpret band areas: ")
+                    ("Качество подгонки неудовлетворительно — площади полос не интерпретировать: " if lang == "ru"
+                     else "Poor fit — do not interpret band areas: ")
                     + "; ".join(deconv_res.get("warnings", []))
                 )
 
@@ -470,15 +470,15 @@ def render_ftir_studio(T: dict, lang: str):
             # Статусная плашка
             if top_hqi >= 85.0:
                 st.success(
-                    f"🏆 **Ближайшая синтетическая модель:** {top_name} (HQI = **{top_hqi:.1f}%**, Cosine = **{top_match['Cosine_Similarity']:.3f}**, Pearson r = **{top_match['Pearson_r']:.3f}**)"
+                    f"**Ближайшая синтетическая модель:** {top_name} (HQI = **{top_hqi:.1f}%**, Cosine = **{top_match['Cosine_Similarity']:.3f}**, Pearson r = **{top_match['Pearson_r']:.3f}**)"
                     if lang == "ru" else
-                    f"🏆 **Closest synthetic model:** {top_name} (HQI = **{top_hqi:.1f}%**, Cosine = **{top_match['Cosine_Similarity']:.3f}**, Pearson r = **{top_match['Pearson_r']:.3f}**)"
+                    f"**Closest synthetic model:** {top_name} (HQI = **{top_hqi:.1f}%**, Cosine = **{top_match['Cosine_Similarity']:.3f}**, Pearson r = **{top_match['Pearson_r']:.3f}**)"
                 )
             else:
                 st.warning(
-                    f"⚠️ **Наиболее близкая синтетическая модель:** {top_name} (HQI = **{top_hqi:.1f}%**). Возможно присутствие сложной смешанной матрицы."
+                    f"**Наиболее близкая синтетическая модель:** {top_name} (HQI = **{top_hqi:.1f}%**). Возможно присутствие сложной смешанной матрицы."
                     if lang == "ru" else
-                    f"⚠️ **Closest synthetic model:** {top_name} (HQI = **{top_hqi:.1f}%**). Complex matrix mixture suspected."
+                    f"**Closest synthetic model:** {top_name} (HQI = **{top_hqi:.1f}%**). Complex matrix mixture suspected."
                 )
 
             # Оверлей-график: образец против топ-1 стандарта библиотеки
@@ -524,7 +524,7 @@ def render_ftir_studio(T: dict, lang: str):
             )
 
             st.download_button(
-                label="📥 " + ("Скачать результаты идентификации (CSV)" if lang == "ru" else "Download Library Hits (CSV)"),
+                label=("Скачать результаты идентификации (CSV)" if lang == "ru" else "Download Library Hits (CSV)"),
                 data=match_df.to_csv(index=False).encode("utf-8"),
                 file_name=f"{lib_target_name}_FTIR_Library_Hits.csv",
                 mime="text/csv",

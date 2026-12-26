@@ -49,11 +49,11 @@ def render_ic_studio(T: dict, lang: str):
         st.error("IC core module not found.")
         st.stop()
 
-    st.title(T[lang].get("ic_title", "💧 Ионная хроматография (IC: Анионы & Кислоты)"))
+    st.title(T[lang].get("ic_title", "Ионная хроматография (IC: Анионы & Кислоты)"))
     st.caption(T[lang].get("ic_subtitle", "Количественное определение минеральных анионов, низкомолекулярных органических кислот (LMWOA), катионов и баланса зарядов"))
 
     with st.sidebar:
-        st.header(T[lang].get("ic_sidebar_hdr", "📁 Данные IC"))
+        st.header(T[lang].get("ic_sidebar_hdr", "Данные IC"))
         data_src = st.radio(
             T[lang].get("ic_src_label", "Источник данных:"),
             [
@@ -146,10 +146,10 @@ def render_ic_studio(T: dict, lang: str):
         )
 
     tab1, tab2, tab3, tab4 = st.tabs([
-        "🌊 Ионный профиль & Баланс" if lang == "ru" else "🌊 Ion Profiles & Balance",
-        "🎯 Диагностика & Маркеры стока" if lang == "ru" else "🎯 Diagnostic Ratios & Effluent",
-        "🍃 Органические кислоты (LMWOA)" if lang == "ru" else "🍃 Organic Acids (LMWOA)",
-        "📊 ML Дескрипторы & Экспорт" if lang == "ru" else "📊 ML Descriptors & Export",
+        "Ионный профиль & Баланс" if lang == "ru" else "Ion Profiles & Balance",
+        "Диагностика & Маркеры стока" if lang == "ru" else "Diagnostic Ratios & Effluent",
+        "Органические кислоты (LMWOA)" if lang == "ru" else "Organic Acids (LMWOA)",
+        "ML Дескрипторы & Экспорт" if lang == "ru" else "ML Descriptors & Export",
     ])
 
     # TAB 1: Ионный профиль & Баланс
@@ -231,7 +231,7 @@ def render_ic_studio(T: dict, lang: str):
 
     # TAB 2: Диагностика & Маркеры стока
     with tab2:
-        st.subheader("🎯 " + ("Геохимические и техногенные индикаторы" if lang == "ru" else "Diagnostic Geochemical Ratios"))
+        st.subheader(("Геохимические и техногенные индикаторы" if lang == "ru" else "Diagnostic Geochemical Ratios"))
         st.write(
             "Отношение $SO_4^{2-}/Cl^-$ и избыточный сульфат являются главными индикаторами воздействия стоков сульфат-целлюлозного производства (БЦБК) на ультраолиготрофные байкальские воды."
             if lang == "ru" else
@@ -287,7 +287,7 @@ def render_ic_studio(T: dict, lang: str):
                 x="Sample_ID",
                 y="Kraft_Index",
                 color="Kraft_Index",
-                color_continuous_scale="Reds",
+                color_continuous_scale="Viridis",
                 template="plotly_white",
                 title="Индикатор техногенного стока БЦБК (Kraft Effluent Index)" if lang == "ru" else "Kraft Effluent Indicator",
                 labels={"Kraft_Index": "Индекс воздействия (0-1)", "Sample_ID": "Образец"},
@@ -298,7 +298,7 @@ def render_ic_studio(T: dict, lang: str):
 
     # TAB 3: Низкомолекулярные кислоты (LMWOA)
     with tab3:
-        st.subheader("🍃 " + ("Низкомолекулярные органические кислоты (LMWOA)" if lang == "ru" else "Low-Molecular-Weight Organic Acids"))
+        st.subheader(("Низкомолекулярные органические кислоты (LMWOA)" if lang == "ru" else "Low-Molecular-Weight Organic Acids"))
         st.write(
             "Ацетат и формиат образуются при щелочной отварке древесины (peeling reactions), тогда как оксалат и цитрат характерны для корневых экссудатов и разложения почвенного гумуса."
             if lang == "ru" else
@@ -321,20 +321,20 @@ def render_ic_studio(T: dict, lang: str):
 
     # TAB 4: ML Дескрипторы & Экспорт
     with tab4:
-        st.subheader("📊 " + ("Хемометрическая матрица дескрипторов IC" if lang == "ru" else "IC Chemometric Descriptors"))
+        st.subheader(("Хемометрическая матрица дескрипторов IC" if lang == "ru" else "IC Chemometric Descriptors"))
         desc_df = ic_core.calculate_ic_descriptors(list(curr_samples.values()))
         st_df(desc_df)
 
         c_sync, c_exp_csv, c_exp_xlsx = st.columns([2.5, 1.5, 1.5])
         with c_sync:
-            if st.button("🧬 " + ("Отправить в ChemoSuite ML (Data Fusion)" if lang == "ru" else "Push to ChemoSuite ML"), type="primary", use_container_width=True):
+            if st.button(("Отправить в ChemoSuite ML (Data Fusion)" if lang == "ru" else "Push to ChemoSuite ML"), type="primary", use_container_width=True):
                 st.session_state["ic_ml_descriptors"] = desc_df.reset_index()
                 st.success("Дескрипторы IC успешно зарегистрированы в блоке слияния данных!")
         with c_exp_csv:
             csv_data = desc_df.to_csv().encode("utf-8")
-            st.download_button("📥 Скачать CSV", csv_data, "ic_descriptors.csv", "text/csv", use_container_width=True)
+            st.download_button("Скачать CSV", csv_data, "ic_descriptors.csv", "text/csv", use_container_width=True)
         with c_exp_xlsx:
             out_buf = io.BytesIO()
             with pd.ExcelWriter(out_buf, engine="openpyxl") as writer:
                 sanitize_excel_df(desc_df.reset_index()).to_excel(writer, sheet_name="IC_Data", index=False)
-            st.download_button("📊 Скачать Excel", out_buf.getvalue(), "ic_descriptors.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+            st.download_button("Скачать Excel", out_buf.getvalue(), "ic_descriptors.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
