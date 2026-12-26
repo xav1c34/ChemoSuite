@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChemoSuite — Multimodal chemometrics</title>
+<meta name="description" content="Explore mass spectra, fluorescence and multivariate analysis of natural organic matter and sludge lignin with ChemoSuite.">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="mark.svg">
+<script defer src="site.js"></script>
+<script defer src="plotly.min.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="#overview"><img src="mark.svg" alt="" width="34" height="34">ChemoSuite</a>
+<nav><a href="#figures" data-ru="Графики">Figures</a><a href="#methods" data-ru="Методы">Methods</a><a href="#citation" data-ru="Цитирование">Citation</a></nav>
+<div class="languages"><button lang="en" id="en">EN</button> / <button lang="ru" id="ru">RU</button></div>
+<a class="git" href="https://github.com/xav1c34/ChemoSuite">GitHub ↗</a>
+</div></header>
+<main id="overview">
+<section class="wrap hero">
+<div><small data-ru="Хемометрика  /  Версия 3.5.0">Chemometrics  /  Version 3.5.0</small>
+<h1>ChemoSuite</h1>
+<p data-ru="Анализ природного органического вещества и шлам-лигнина по данным масс-спектрометрии, оптической спектроскопии и других методов.">A research platform for characterizing natural organic matter and sludge lignin through mass spectrometry, optical spectroscopy and multivariate analysis.</p>
+<div class="actions"><a class="launch" href="https://nom-spectra.streamlit.app/" target="_blank" rel="noopener" data-ru="Открыть приложение ↗">Launch application ↗</a><a id="manual" href="https://github.com/xav1c34/ChemoSuite/blob/main/README.md" data-ru="Документация ↗">Documentation ↗</a></div>
+</div>
+<figure><svg id="ridges" viewBox="0 0 560 310" role="img" aria-labelledby="ridgeCaption"></svg><figcaption id="ridgeCaption" data-ru="Модельная флуоресценция после коррекции рассеяния">Simulated fluorescence after scatter correction</figcaption></figure>
+</section>
+<section class="band" id="figures"><div class="wrap">
+<div class="heading"><h2 data-ru="Интерактивные графики">Interactive figures</h2><a id="source" data-ru="Исходные данные ↗">Source data ↗</a></div>
+<div id="tabs" role="group" aria-label="Figures"></div>
+<div class="panel">
+<div class="plotarea"><div id="chart"></div>
+<div class="tools"><button id="reset" data-ru="Сбросить вид">Reset view</button><button id="save" data-ru="Скачать PNG ↓">Download PNG ↓</button><button id="csv" data-ru="Таблица CSV ↓">Data CSV ↓</button></div></div>
+<aside aria-live="polite"><small id="kind"></small><h3 id="title"></h3><p id="desc"></p><p id="hint"></p></aside>
+</div><p id="error" role="alert"></p>
+</div></section>
+<section id="methods" class="wrap lower"><div><h2 data-ru="Методы анализа">Analytical methods</h2>
+<p data-ru="В приложении доступны 11 разделов анализа. Выберите метод, чтобы изучить его реализацию на GitHub.">The application includes 11 analytical modules. Select a method to inspect its implementation on GitHub.</p>
+<a href="https://github.com/xav1c34/ChemoSuite/blob/main/tools/build_figures.py" data-ru="Код построения графиков ↗">Figure generation code ↗</a></div>
+<div id="list"></div></section>
+<section id="citation" class="band"><div class="wrap lower"><h2 data-ru="Цитирование">Citation</h2><div>
+<p lang="en">Bay, T. O. (2026). <em>ChemoSuite: Multimodal Chemometrics Platform for Natural Organic Matter and Lignin Analysis</em> (Version 3.5.0). GitHub.</p>
+<a href="https://github.com/xav1c34/ChemoSuite/blob/main/CITATION.cff" data-ru="Данные для цитирования ↗">Citation metadata ↗</a></div></div></section>
+</main><footer class="wrap">ChemoSuite · T. O. Bay <a href="https://github.com/xav1c34/ChemoSuite/blob/main/LICENSE">MIT License</a></footer>
+</body></html>

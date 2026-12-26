@@ -4,7 +4,7 @@
 
 ChemoSuite is a Python application for the chemometric analysis of natural organic matter and industrial sludge lignin. It extracts molecular formulas, spectral indices and other descriptors from instrumental measurements. For samples measured by several methods, ChemoSuite combines the descriptors by sample identifier for multivariate analysis.
 
-[Web application](https://nom-spectra.streamlit.app/) · [Example data](demo_data/) · [Tests](tests/) · [Citation metadata](CITATION.cff)
+[Project website](https://xav1c34.github.io/ChemoSuite/) · [Web application](https://nom-spectra.streamlit.app/) · [Example data](demo_data/) · [Tests](tests/) · [Citation metadata](CITATION.cff)
 
 ## First analysis
 
